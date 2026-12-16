@@ -171,7 +171,7 @@ void uidTextHook(void* self,void* value,void* method){
         if(auto* target=findUidTarget(object)){
             if(readable){
                 target->baseline=source;
-                hide=enabled&&uidRequested&&!target->aborted;
+                hide=uidRequested&&!target->aborted;
                 target->dirty=hide&&!source.empty();
             }else target->aborted=true;
         }
@@ -186,7 +186,7 @@ void uidTextHook(void* self,void* value,void* method){
                 uidWrites++;
             }
         }
-        summarizeUidVisibility(enabled&&uidRequested);
+        summarizeUidVisibility(uidRequested);
     }
 }
 void uidMeshHook(void* self,void* helper,void* method){
@@ -196,14 +196,14 @@ void uidMeshHook(void* self,void* helper,void* method){
     if(!known)known=discoverUid(object,read<P>(object+0xd8));
     if(known){
         std::lock_guard<std::recursive_mutex> guard(uidMutex);
-        const bool hide=enabled&&uidRequested;
+        const bool hide=uidRequested;
         if(auto* target=findUidTarget(object);target&&!target->groupOnly)applyUidVisibility(*target,base.load(),hide);
         summarizeUidVisibility(hide);
     }
     originalTextMesh(self,helper,method);
 }
 void updateUidVisibility(P b){
-    const bool hide=enabled&&uidRequested;
+    const bool hide=uidRequested;
     const int64_t now=nowMs();if(now-uidLastUpdate<200)return;uidLastUpdate=now;
     std::lock_guard<std::recursive_mutex> guard(uidMutex);
     for(auto& target:uidTargets){

@@ -24,9 +24,9 @@ int main(){
     assert(!teamLoadingEnabled);run(false);write<int>(0x120,1);run(false);teamLoadingEnabled=true;run(true); // initialization remains intact, then skip and restore
     write<int>(0x9b4,1);run(false);write<int>(0x9b4,0);write<int>(0x9e4,2);run(false);write<int>(0x9e4,3);run(true);
     top=0x900;run(false);top=0x800;mainPage=false;run(false);mainPage=true;
-    enabled=false;run(false);enabled=true;teamLoadingEnabled=false;run(false);teamLoadingEnabled=true;
+    enabled=false;run(true);enabled=true;teamLoadingEnabled=false;run(false);teamLoadingEnabled=true;
     windowFocused=false;run(false);windowFocused=true;validIterator=false;run(false);validIterator=true;validOwner=false;run(false);validOwner=true;
     write<float>(0xea4,-1);run(false);write<float>(0xea4,0);write<float>(0xe10,std::numeric_limits<float>::quiet_NaN());run(false);write<float>(0xe10,2);
-    teamLoadingStatus=-1;run(false);teamLoadingStatus=1;run(true);assert(teamLoadingSkipped==3);
-    puts("PASS: native result/call preservation, first resume, page readiness, temporary duration restoration, config/focus/class guards and invalid values");
+    teamLoadingStatus=-1;run(false);teamLoadingStatus=1;run(true);assert(teamLoadingSkipped==4);
+    puts("PASS: native result/call preservation, first resume, page readiness, temporary duration restoration, config/focus/class guards, module switch independence and invalid values");
 }

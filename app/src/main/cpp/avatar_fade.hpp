@@ -18,7 +18,7 @@ void avatarFadeRecalculateHook(void* self,void* method){
         if(target.object!=(P)self||!validAvatarFadeTarget(target))continue;
         saved=read<float>((P)self+0x184,-1);
         if(avatarFadeValue(saved)){
-            override=enabled&&avatarFadeEnabled&&saved!=1;
+            override=avatarFadeEnabled&&saved!=1;
             avatarFadeRequested=static_cast<int>(saved*1000);avatarFadeOutput=override?1000:static_cast<int>(saved*1000);
             if(override){write<float>((P)self+0x184,1);avatarFadeOverrides++;}
         }
@@ -33,7 +33,7 @@ void updateAvatarFade(P address){
     const P world=classIs(mgr,"LFEMMJADHPE")?read<P>(mgr+0x50):0;
     const P camera=classIs(world,"BDBIBJBCPOJ")?read<P>(world+0x508):0;
     const P binding=classIs(camera,"BGMCJLBBGJF")?read<P>(camera+0x200):0;
-    const bool active=enabled&&avatarFadeEnabled;
+    const bool active=avatarFadeEnabled;
     int count=0;
     for(int i=0;i<2;i++){
         auto& target=avatarFadeTargets[i];

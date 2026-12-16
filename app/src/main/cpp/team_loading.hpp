@@ -8,7 +8,7 @@ bool(*originalTeamLoading)(void*,void*)=nullptr;
 bool teamLoadingHook(void* iterator,void* method){
     teamLoadingCalls++;
     P owner=0;float saved=0;bool shorten=false;
-    if(teamLoadingStatus==1&&enabled&&teamLoadingEnabled&&windowFocused&&
+    if(teamLoadingStatus==1&&teamLoadingEnabled&&windowFocused&&
        classIs((P)iterator,"GDMACLLPFAL")&&read<int>((P)iterator+0x20)==1){
         owner=read<P>((P)iterator+0x18);
         if(classIs(owner,"BFIFKIIDFKN")){

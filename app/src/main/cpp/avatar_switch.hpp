@@ -22,7 +22,7 @@ std::atomic<int> avatarSwitchMessageFail{-1},avatarSwitchMessageCaller{0},avatar
 std::atomic<unsigned long> avatarSwitchMessages{0},avatarSwitchRetCalls{0};
 float switchCooldownTrace(void* self,void* method){
     float value=originalSwitchCooldown(self,method);
-    bool zero=avatarSwitchStatus==1&&enabled&&avatarSwitchEnabled&&windowFocused&&
+    bool zero=avatarSwitchStatus==1&&avatarSwitchEnabled&&windowFocused&&
         classIs((P)self,"HBIJFOJIFAH")&&contextPageIs(topUiContext(),u"InLevelMainPage");
     if(value>0&&switchCooldownLogs.fetch_add(1)<24)switchFlowLog("cooldown",static_cast<int>(value),zero,static_cast<int>((P)__builtin_return_address(0)-base.load()));
     return zero?0.f:value;
@@ -79,7 +79,7 @@ using AvatarSwitchCheck=bool(*)(void*,void*,void*,int*,bool,bool,bool,int,int,vo
 AvatarSwitchCheck originalAvatarSwitch=nullptr;
 bool avatarSwitchHook(void* entity,void* target,void* data,int* fail,bool ignoreState,bool ignoreCD,bool special,int nyx,int specialType,void* method){
     avatarSwitchCalls++;
-    if(avatarSwitchStatus==1&&enabled&&avatarSwitchEnabled&&windowFocused&&
+    if(avatarSwitchStatus==1&&avatarSwitchEnabled&&windowFocused&&
        contextPageIs(topUiContext(),u"InLevelMainPage")&&classIs((P)entity,"PECHLEKMHDF")&&
        classIs((P)target,"PECHLEKMHDF")&&classIs((P)data,"LOPOKBINJOP")&&!ignoreCD){
         ignoreCD=true;avatarSwitchOverrides++;
@@ -95,7 +95,7 @@ AvatarSwitchRequest originalAvatarSwitchRequest=nullptr;
 std::atomic<unsigned long> avatarSwitchRequests{0},avatarSwitchSent{0};
 bool avatarSwitchRequestHook(void* self,uint64_t guid,uint32_t id,bool a,bool b,bool c,bool d,bool e,bool f,void* method){
     avatarSwitchRequests++;
-    const bool bypass=avatarSwitchStatus==1&&enabled&&avatarSwitchEnabled&&windowFocused&&classIs((P)self,"HBIJFOJIFAH")&&contextPageIs(topUiContext(),u"InLevelMainPage");
+    const bool bypass=avatarSwitchStatus==1&&avatarSwitchEnabled&&windowFocused&&classIs((P)self,"HBIJFOJIFAH")&&contextPageIs(topUiContext(),u"InLevelMainPage");
     float saved=read<float>((P)self+0x1e8);
     if(bypass){
         write<float>((P)self+0x1e8,-1000000.f);
@@ -113,7 +113,7 @@ bool avatarSwitchRequestHook(void* self,uint64_t guid,uint32_t id,bool a,bool b,
 }
 bool(*originalAvatarSwitchReady)(void*,void*)=nullptr;
 bool avatarSwitchReadyHook(void* self,void* method){
-    if(avatarSwitchStatus==1&&enabled&&avatarSwitchEnabled&&windowFocused&&classIs((P)self,"HBIJFOJIFAH")&&contextPageIs(topUiContext(),u"InLevelMainPage"))return true;
+    if(avatarSwitchStatus==1&&avatarSwitchEnabled&&windowFocused&&classIs((P)self,"HBIJFOJIFAH")&&contextPageIs(topUiContext(),u"InLevelMainPage"))return true;
     return originalAvatarSwitchReady(self,method);
 }
 void installAvatarSwitch(P address){

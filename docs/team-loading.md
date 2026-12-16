@@ -25,7 +25,7 @@
 
 新增独立 `teamLoadingPins`，校验 MoveNext 入口、时长与 elapsed 读取指令以及 Ready 的两个字段读取指令，任一不符则仅停用本功能。
 
-只在模块主开关、本功能、窗口焦点均有效，协程类及 owner 类匹配、state=1、owner 是当前主页面、transition=0 且 state=3 时调整。duration 和 elapsed 必须有限且在合理非负范围。仅在本次原 MoveNext 调用中将 duration 设为 0，随后恢复原值；不改 elapsed、不手动改变协程状态、不代替原入口、不跳过原生战斗等条件校验。
+只在本功能、窗口焦点均有效，协程类及 owner 类匹配、state=1、owner 是当前主页面、transition=0 且 state=3 时调整。duration 和 elapsed 必须有限且在合理非负范围。仅在本次原 MoveNext 调用中将 duration 设为 0，随后恢复原值；不改 elapsed、不手动改变协程状态、不代替原入口、不跳过原生战斗等条件校验。
 
 配置 `skip_team_loading` 默认开启，Provider 每秒同步，关闭可恢复原本读条，无需重启。功能安装需要重启游戏进程。没有修改磁盘游戏文件或分区。
 

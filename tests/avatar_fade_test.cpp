@@ -31,12 +31,12 @@ int main(){
     write<float>(0x11160,1);write<float>(0x11184,.25f);avatarFadeRecalculateHook((void*)0x11000,(void*)0x123);
     assert(observed==1&&lastMethod==(void*)0x123&&read<float>(0x11168)==1&&read<float>(0x11184)==.25f); // material output corrected before return; native source restored
     avatarFadeEnabled=false;updateAvatarFade(0);assert(observed==.25f&&read<float>(0x11168)==.25f);
-    avatarFadeEnabled=true;updateAvatarFade(0);enabled=false;updateAvatarFade(0);assert(observed==.25f);enabled=true;
+    avatarFadeEnabled=true;updateAvatarFade(0);enabled=false;updateAvatarFade(0);assert(observed==1);enabled=true;
     write<float>(0x13184,.2f);avatarFadeRecalculateHook((void*)0x13000,nullptr);assert(observed==.2f);
     write<P>(0x11028,0x13000);avatarFadeRecalculateHook((void*)0x11000,nullptr);assert(observed==.25f);updateAvatarFade(0);assert(avatarFadeCount==0);
     write<P>(0x11028,0x12000);write<float>(0x11184,.5f);updateAvatarFade(0);assert(observed==1&&read<float>(0x11184)==.5f);
     write<float>(0x11184,std::numeric_limits<float>::quiet_NaN());avatarFadeRecalculateHook((void*)0x11000,nullptr);assert(std::isnan(observed)&&std::isnan(read<float>(0x11184)));
     write<float>(0x11184,.5f);avatarFadeEnabled=false;updateAvatarFade(0);assert(observed==.5f);
     classes[0x11000]="MonoTreeLeaf";updateAvatarFade(0);assert(avatarFadeCount==0);
-    puts("PASS: pre-material correction, camera source restoration, normal fade preserved, original call/MethodInfo, toggle/master restoration, identity and value guards");
+    puts("PASS: pre-material correction, camera source restoration, normal fade preserved, original call/MethodInfo, toggle restoration independent of the module switch, identity and value guards");
 }

@@ -35,7 +35,7 @@ int main(){
     originalAvatarSwitch=original;avatarSwitchStatus=1;assert(run(true));
     otherFailure=true;assert(!run(true)&&avatarSwitchLastFail==12);otherFailure=false;
     avatarSwitchEnabled=false;assert(!run(false));avatarSwitchEnabled=true;
-    enabled=false;assert(!run(false));enabled=true;
+    enabled=false;assert(run(true));enabled=true;
     windowFocused=false;assert(!run(false));windowFocused=true;
     mainPage=false;assert(!run(false));mainPage=true;
     validClasses=false;assert(!run(false));validClasses=true;
@@ -47,7 +47,8 @@ int main(){
     request();request(true);requestReturn=false;request();requestReturn=true;
     expectedRequestBypass=false;expectedRequestFlag=false;
     avatarSwitchEnabled=false;request();avatarSwitchEnabled=true;
-    enabled=false;request();enabled=true;
+    expectedRequestBypass=true;expectedRequestFlag=true;enabled=false;request(true);enabled=true;
+    expectedRequestBypass=false;expectedRequestFlag=false;
     windowFocused=false;request();windowFocused=true;
     mainPage=false;request();mainPage=true;
     validClasses=false;request();validClasses=true;
@@ -58,10 +59,10 @@ int main(){
     originalSwitchCooldown=cooldownOriginal;avatarSwitchEnabled=true;
     assert(switchCooldownTrace(requestSelf,(void*)19)==0.f&&cooldownCalls==1);
     avatarSwitchEnabled=false;assert(switchCooldownTrace(requestSelf,(void*)19)==525.f);avatarSwitchEnabled=true;
-    enabled=false;assert(switchCooldownTrace(requestSelf,(void*)19)==525.f);enabled=true;
+    enabled=false;assert(switchCooldownTrace(requestSelf,(void*)19)==0.f);enabled=true;
     mainPage=false;assert(switchCooldownTrace(requestSelf,(void*)19)==525.f);mainPage=true;
     windowFocused=false;assert(switchCooldownTrace(requestSelf,(void*)19)==525.f);windowFocused=true;
     validClasses=false;assert(switchCooldownTrace(requestSelf,(void*)19)==525.f);validClasses=true;
     avatarSwitchStatus=-1;assert(switchCooldownTrace(requestSelf,(void*)19)==525.f);avatarSwitchStatus=1;
-    puts("PASS: request flag promotion and guards, original result/other arguments/MethodInfo, rate-field restoration and nested-check scope");
+    puts("PASS: request flag promotion and guards, original result/other arguments/MethodInfo, rate-field restoration, nested-check scope and module switch independence");
 }
