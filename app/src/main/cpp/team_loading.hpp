@@ -9,20 +9,19 @@ bool teamLoadingHook(void* iterator,void* method){
     teamLoadingCalls++;
     P owner=0;float saved=0;bool shorten=false;
     if(teamLoadingStatus==1&&teamLoadingEnabled&&windowFocused&&
-       classIs((P)iterator,"GDMACLLPFAL")&&read<int>((P)iterator+0x20)==1){
-        owner=read<P>((P)iterator+0x18);
-        if(classIs(owner,"BFIFKIIDFKN")){
-            float elapsed=read<float>(owner+0x6a4,-1);saved=read<float>(owner+0x610,-1);
+       classIs((P)iterator,"NNGLJMEGOKN")&&read<int>((P)iterator+0x20)==1){
+        owner=read<P>((P)iterator+0x10);
+        if(owner){
+            float elapsed=read<float>(owner+0x610,-1);saved=read<float>(owner+0x744,-1);
             const bool valid=std::isfinite(saved)&&saved>=0&&saved<=60&&std::isfinite(elapsed)&&elapsed>=0&&elapsed<=120;
             if(valid){teamLoadingDuration=static_cast<int>(saved*1000);teamLoadingElapsed=static_cast<int>(elapsed*1000);}
-            shorten=valid&&owner==topUiContext()&&contextPageIs(owner,u"InLevelMainPage")&&
-                read<int>(owner+0x1b4,-1)==0&&read<int>(owner+0x1e4,-1)==3;
-            if(shorten){write<float>(owner+0x610,0);teamLoadingSkipped++;}
+            shorten=valid&&read<int>(owner+0x1c8,-1)==0&&read<int>(owner+0x1c0,-1)==3;
+            if(shorten){write<float>(owner+0x744,0);teamLoadingSkipped++;}
             else teamLoadingWaiting++;
         }
     }
     bool result=originalTeamLoading(iterator,method);
-    if(shorten)write<float>(owner+0x610,saved);
+    if(shorten)write<float>(owner+0x744,saved);
     return result;
 }
 void installTeamLoading(P address){

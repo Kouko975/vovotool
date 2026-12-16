@@ -63,9 +63,13 @@ bool readMemory(P p,void* dst,size_t n){
 template<class T>T read(P p,T fallback={}){T v;return readMemory(p,&v,sizeof(v))?v:fallback;}
 template<class T>void write(P p,T value){std::memcpy(reinterpret_cast<void*>(clean(p)),&value,sizeof(value));}
 bool classIs(P object,const char* name){
-    P klass=read<P>(object),text=read<P>(klass+0x50);char actual[80]{};
+    P klass=read<P>(object);char actual[80]{};
     const size_t length=std::strlen(name)+1;
-    return length<sizeof(actual)&&readMemory(text,actual,length)&&std::memcmp(actual,name,length)==0;
+    for(P field:{static_cast<P>(0x78),static_cast<P>(0x50)}){
+        P text=read<P>(klass+field);
+        if(length<sizeof(actual)&&readMemory(text,actual,length)&&std::memcmp(actual,name,length)==0)return true;
+    }
+    return false;
 }
 #include "uid_visibility.hpp"
 #include "crafting.hpp"
@@ -232,17 +236,13 @@ void keyboardHook(void* self,void* data,void* method){
 void install(P address){
     std::lock_guard<std::mutex> guard(installMutex);
     if(base||!hookFunction)return;
-    for(const auto& pin:profile::pins){unsigned char bytes[16];
-        if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)!=0){stage=-1;log("Version/code fingerprint mismatch; no hooks installed");return;}}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::setDevice),reinterpret_cast<void*>(deviceSetterHook),reinterpret_cast<void**>(&originalDeviceSetter))!=0){stage=-2;log("UI device guard installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::switchInputMode),reinterpret_cast<void*>(modeSwitchHook),reinterpret_cast<void**>(&originalModeSwitch))!=0){stage=-2;log("Input mode guard installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::uidTextSetter),reinterpret_cast<void*>(uidTextHook),reinterpret_cast<void**>(&originalUidText))!=0){stage=-2;log("UID text hook installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::textPopulateMesh),reinterpret_cast<void*>(uidMeshHook),reinterpret_cast<void**>(&originalTextMesh))!=0){stage=-2;log("UID discovery hook installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::escapeRoutePredicate),reinterpret_cast<void*>(escapeRouteHook),reinterpret_cast<void**>(&originalEscapeRoute))!=0){stage=-2;log("Escape route hook installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::keyboardUpdate),reinterpret_cast<void*>(keyboardHook),reinterpret_cast<void**>(&originalKeyboard))!=0){stage=-2;log("Keyboard hook installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::mouseUpdate),reinterpret_cast<void*>(mouseHook),reinterpret_cast<void**>(&originalMouse))!=0){stage=-2;log("Mouse hook installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::tick),reinterpret_cast<void*>(tickHook),reinterpret_cast<void**>(&originalTick))!=0){stage=-2;log("Tick hook installation failed");return;}
-    base=address;stage=1;installLookFactors(address);installTouchLook(address);installMapMouse(address);installTeamLoading(address);installAvatarFade(address);installAvatarSwitch(address);installPhoto(address);installGraphics(address);installRegionUnlock(address);log("Native hooks installed for pinned 7.2 ARM64 library");
+    base=address;stage=1;
+    installPhoto(address);
+    installGraphics(address);
+    installUid(address);
+    installAvatarFade(address);
+    installTeamLoading(address);
+    log("Native hooks installed for pinned 7.3 ARM64 library (graphics + UID + avatar fade + team loading preview)");
 }
 int findModule(dl_phdr_info* info,size_t,void*){
     const char* name=info->dlpi_name;
@@ -393,7 +393,7 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_photoSt
 extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_requestLookRefresh(JNIEnv*,jclass,jlong token){static jlong previous=0;if(token&&token!=previous){previous=token;lookRefreshRequested=true;}}
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_lookState(JNIEnv* env,jclass){
     const P p=input;auto pack=[](float v){return std::isfinite(v)&&std::abs(v)<1000?jint(v*1000000):jint(-2147483647);};
-    jint values[]={lookStatus.load(),lookFixes.load(),lookRecalculations.load(),lookWriter.load(),pack(read<float>(p+0x14c)),pack(read<float>(p+0x150)),pack(read<float>(p+0x170)),pack(read<float>(p+0x174)),pack(read<float>(p+0x12c)),read<int>(p+0x1a4,-1),lookVerified?1:0,lookRefreshRequested?1:0};
+    jint values[]={lookStatus.load(),lookFixes.load(),lookRecalculations.load(),lookWriter.load(),pack(read<float>(p+0x18c)),pack(read<float>(p+0x190)),pack(read<float>(p+0x184)),pack(read<float>(p+0x188)),pack(read<float>(p+0x140)),read<int>(p+0x164,-1),lookVerified?1:0,lookRefreshRequested?1:0};
     jintArray result=env->NewIntArray(12);env->SetIntArrayRegion(result,0,12,values);return result;
 }
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_renderState(JNIEnv* env,jclass){

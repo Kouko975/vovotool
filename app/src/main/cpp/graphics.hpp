@@ -33,7 +33,7 @@ std::atomic<int> renderReadbackWidth{0},renderReadbackHeight{0};
 std::atomic<int> nativeResolutionRequests{0},nativeResolutionStatus{0};
 void(*realSetResolution)(int,int,bool,int)=nullptr;
 bool engineOutputSize(P b,int& w,int& h){
-    P screen=read<P>(b+0x15dbfea8),table=read<P>(screen);
+    P screen=read<P>(b+0x16295f58),table=read<P>(screen);
     if(read<P>(table+0xe0)!=b+profile::graphicsScreenWidth||read<P>(table+0xe8)!=b+profile::graphicsScreenHeight)return false;
     w=read<int>(screen+0x6c);h=read<int>(screen+0x70);
     if(w<320||h<240||w>8192||h>8192)return false;
@@ -235,7 +235,7 @@ PFN_vkVoidFunction deviceProcHook(VkDevice h,const char* n){return interceptRend
 uintptr_t gameVulkanInitializeHook(){
     // The game resolves its Vulkan table here. Replace its writable resolver
     // slot, without detouring Android's short/branch-sharing loader functions.
-    P slot=base.load()+0x15db8460;
+    P slot=base.load()+0x1628e510;
     auto real=read<PFN_vkGetInstanceProcAddr>(slot);
     if(real&&real!=instanceProcHook){realInstanceProc=real;write<PFN_vkGetInstanceProcAddr>(slot,instanceProcHook);}
     else if(!real)graphicsError=-3;
@@ -283,7 +283,11 @@ void rebuildSceneHook(void* object,void* method){
             __android_log_print(ANDROID_LOG_INFO,"vovotool","Engine scene target %dx%d, output %dx%d, native scale %.5f FSR %.5f",graphicsSceneWidth.load(),graphicsSceneHeight.load(),w,h,read<float>(layer+0x88),gain);}
     }
 }
+void updateGraphics(P b);
 void postProcessUpdateHook(void* object,void* method){
+    const P b=base.load();
+    updateGraphics(b);
+    if(b)updateUidVisibility(b);
     P layer=reinterpret_cast<P>(object);auto c=graphicsConfiguration();
     if(c.path!=2){realPostProcessUpdate(object,method);return;}
     static int64_t lastRequest=0;
@@ -337,10 +341,10 @@ void screenResolutionHook(int w,int h,bool fullscreen,int refresh){
 void updateGraphics(P b){
     auto c=graphicsConfiguration();
     if(!graphicsVerified)return;
-    int current=read<int>(b+0x156a74d8);
+    int current=read<int>(b+0x15b69154);
     // The native setter is only three instructions; a 16-byte inline hook
     // would overwrite the adjacent function. Mirror its validated store.
-    if(c.active&&c.fps&&current!=c.fps){write<int>(b+0x156a74d8,c.fps);current=c.fps;}
+    if(c.active&&c.fps&&current!=c.fps){write<int>(b+0x15b69154,c.fps);current=c.fps;}
     graphicsFps=current;
     int w=0,h=0;engineOutputSize(b,w,h);
     if(c.active&&c.resolution&&c.path==3&&realSetResolution&&w>0&&h>0){

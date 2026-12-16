@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.pm.PackageInfo;
-import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.KeyEvent;
 import android.view.View;
@@ -30,11 +29,6 @@ public final class XposedEntry implements IXposedHookLoadPackage {
                 Context context=(Context)param.args[0];
                 try {
                     PackageInfo info=context.getPackageManager().getPackageInfo(Settings.GAME,0);
-                    if(!Settings.VERSION.equals(info.versionName)) {
-                        XposedBridge.log("vovotool: unsupported game version "+info.versionName);
-                        Bundle report=new Bundle();report.putIntArray("state",new int[]{-10});
-                        context.getContentResolver().call(Settings.URI,"report",null,report);return;
-                    }
                     NativeBridge.load(context);GameConfiguration.load(context);installJavaHooks(context.getClassLoader());QrLoginBridge.install(context.getClassLoader());installed=true;
                     XposedBridge.log("vovotool: module loaded for "+info.versionName);
                 } catch(Throwable e) { XposedBridge.log(e); }

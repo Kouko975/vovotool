@@ -49,15 +49,15 @@ void updateRegionUnlock(P b){
     if(nowMs()-regionUnlockRequestedAt.load()>60000){regionUnlockPending=0;regionUnlockStatus=-5;return;}
     if(!regionUnlockVerified){regionUnlockPending=0;regionUnlockStatus=-1;return;}
     // Leave the request queued through loading until the local state cache exists.
-    const P root=read<P>(b+profile::singletonRoot),owner=read<P>(root+0x8c40),state=read<P>(owner+0x70);
-    if(!classIs(owner,"HBIJFOJIFAH")||!classIs(state,"OGOCCLDFCLI"))return;
+    const P root=read<P>(b+profile::singletonRoot),owner=read<P>(root+0x9390),state=read<P>(owner+0xe8);
+    if(!classIs(owner,"EHHKFENGJFD")||!classIs(state,"LMNNHNPHDGN"))return;
     int values[3];
     if(!readRegionUnlockValues(state,values))return;
     if(!regionUnlockPending.exchange(0))return;
     using SetOpenState=void(*)(void*,uint32_t,bool,void*);
     auto set=reinterpret_cast<SetOpenState>(b+profile::regionUnlockSetLocal);
     for(uint32_t id:regionUnlockIds)set(reinterpret_cast<void*>(owner),id,true,nullptr);
-    if(read<P>(root+0x8c40)!=owner||read<P>(owner+0x70)!=state||!readRegionUnlockValues(state,values)){
+    if(read<P>(root+0x9390)!=owner||read<P>(owner+0xe8)!=state||!readRegionUnlockValues(state,values)){
         regionUnlockStatus=-2;return;
     }
     for(int n=0;n<3;n++)regionUnlockValues[n]=values[n];

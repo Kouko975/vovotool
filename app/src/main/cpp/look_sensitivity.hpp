@@ -18,15 +18,15 @@ void(*originalLookVertical)(void*,int,bool,void*)=nullptr;
 void(*originalLookSpeed)(void*,float,void*)=nullptr;
 float(*lookAxisSetting)(void*,bool,bool,void*)=nullptr;
 bool correctLookFactors(P target,int writer){
-    if(!lookVerified||!enabled||!applied||target!=input||!classIs(target,"MHCNPJOGAGH")||read<int>(target+0x1a4)!=2)return false;
+    if(!lookVerified||!enabled||!applied||target!=input||!classIs(target,"OGFHCKBNINB")||read<int>(target+0x164)!=2)return false;
     LookFactors out;
-    if(!pixelLookFactors(read<float>(target+0x12c),lookAxisSetting((void*)target,false,false,nullptr),
+    if(!pixelLookFactors(read<float>(target+0x140),lookAxisSetting((void*)target,false,false,nullptr),
                          lookAxisSetting((void*)target,false,true,nullptr),out)){lookStatus=-3;return false;}
-    float source[2]{},cache[2]{};readMemory(target+0x14c,source,sizeof(source));readMemory(target+0x170,cache,sizeof(cache));
+    float source[2]{},cache[2]{};readMemory(target+0x18c,source,sizeof(source));readMemory(target+0x184,cache,sizeof(cache));
     lookOwner=target;lookWriter=writer;
     if(source[0]!=out.source||source[1]!=out.source||cache[0]!=out.x||cache[1]!=out.y){
-        write<float>(target+0x14c,out.source);write<float>(target+0x150,out.source);
-        write<float>(target+0x170,out.x);write<float>(target+0x174,out.y);lookFixes++;
+        write<float>(target+0x18c,out.source);write<float>(target+0x190,out.source);
+        write<float>(target+0x184,out.x);write<float>(target+0x188,out.y);lookFixes++;
         __android_log_print(ANDROID_LOG_INFO,"vovotool","Look pixel basis restored after writer %d: source %.7g/%.7g -> %.7g, cache %.7g/%.7g -> %.7g/%.7g",writer,source[0],source[1],out.source,cache[0],cache[1],out.x,out.y);
     }
     lookStatus=2;return true;
@@ -36,7 +36,7 @@ void lookHorizontalHook(void* self,int value,bool save,void* method){originalLoo
 void lookVerticalHook(void* self,int value,bool save,void* method){originalLookVertical(self,value,save,method);if((P)self==input){lookRecalculations++;correctLookFactors((P)self,3);}}
 void lookSpeedHook(void* self,float value,void* method){originalLookSpeed(self,value,method);if((P)self==input){lookRecalculations++;correctLookFactors((P)self,4);}}
 void updateLookFactors(){
-    if(!lookVerified||!enabled||!applied||read<int>(input+0x1a4)!=2)return;
+    if(!lookVerified||!enabled||!applied||read<int>(input+0x164)!=2)return;
     if(lookRefreshRequested.exchange(false))lookRefreshHook((void*)input,nullptr);
     else if(lookOwner!=input)correctLookFactors(input,0);
 }

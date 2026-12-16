@@ -15,7 +15,7 @@ bool correctNormalTouch(bool pcWorld,bool recentTouch,bool normalCamera,float& y
 void touchRotateHook(void* self,float x,float y,void* method){
     touchLookCalls++;
     const bool pcWorld=touchLookStatus==1&&enabled&&applied&&windowFocused&&cursor==-1&&
-        read<int>(input+0x1a4)==2&&classIs((P)self,"MonoInputEasyTouch_H4");
+        read<int>(input+0x164)==2&&classIs((P)self,"MonoInputEasyTouch_H4");
     if(pcWorld&&nowMs()<touchLookUntil){
         const P root=read<P>(base.load()+profile::singletonRoot);
         const P cameraManager=read<P>(root+0x9070);

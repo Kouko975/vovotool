@@ -1,6 +1,9 @@
 #pragma once
 // HUD text and Paimon UID group visibility. Account data is never modified.
+#include <sys/syscall.h>
 std::atomic<bool> uidRequested{false},uidApplied{false};
+std::atomic<int> uidGameThread{0};
+int uidThreadId(){return static_cast<int>(syscall(SYS_gettid));}
 std::atomic<int> uidStatus{0};
 std::atomic<unsigned long> uidDiscoveries{0},uidWrites{0};
 void(*originalUidText)(void*,void*,void*)=nullptr;
@@ -155,6 +158,7 @@ void updateUidGroup(UidTarget& target,P b,bool hide){
     }
 }
 void uidTextHook(void* self,void* value,void* method){
+    uidGameThread=uidThreadId();
     const P object=reinterpret_cast<P>(self);
     bool known=false;
     {std::lock_guard<std::recursive_mutex> guard(uidMutex);known=findUidTarget(object)!=nullptr;}
@@ -190,6 +194,7 @@ void uidTextHook(void* self,void* value,void* method){
     }
 }
 void uidMeshHook(void* self,void* helper,void* method){
+    uidGameThread=uidThreadId();
     const P object=reinterpret_cast<P>(self);
     bool known=false;
     {std::lock_guard<std::recursive_mutex> guard(uidMutex);known=findUidTarget(object)!=nullptr;}
@@ -202,7 +207,20 @@ void uidMeshHook(void* self,void* helper,void* method){
     }
     originalTextMesh(self,helper,method);
 }
+void installUid(P address){
+    for(const auto& pin:profile::uidPins){
+        unsigned char bytes[16]{};
+        if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)!=0){uidStatus=-1;return;}
+    }
+    if(hookFunction((void*)(address+profile::uidTextSetter),(void*)uidTextHook,(void**)&originalUidText)!=0||
+       hookFunction((void*)(address+profile::textPopulateMesh),(void*)uidMeshHook,(void**)&originalTextMesh)!=0){
+        uidStatus=-2;return;
+    }
+    uidStatus=1;
+}
 void updateUidVisibility(P b){
+    const int gameThread=uidGameThread.load();
+    if(gameThread==0||uidThreadId()!=gameThread)return;
     const bool hide=uidRequested;
     const int64_t now=nowMs();if(now-uidLastUpdate<200)return;uidLastUpdate=now;
     std::lock_guard<std::recursive_mutex> guard(uidMutex);

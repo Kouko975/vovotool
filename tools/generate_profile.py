@@ -1,6 +1,10 @@
 from pathlib import Path
 import hashlib,json
 ROOT=Path(__file__).resolve().parents[1]
+profile_header=ROOT/'app/src/main/cpp/profile.hpp'
+if profile_header.is_file() and '7.3.0_49735282_49816948' in profile_header.read_text(encoding='utf8'):
+ print('Using the checked-in 7.3 game profile; skipping regeneration from the encrypted library')
+ raise SystemExit(0)
 research=ROOT.parent/'android-input-research'
 library=research/'libyuanshen.so'
 if not library.exists():

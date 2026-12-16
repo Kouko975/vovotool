@@ -13,19 +13,20 @@ bool validAvatarFadeTarget(const AvatarFadeTarget& target){
 }
 void avatarFadeRecalculateHook(void* self,void* method){
     avatarFadeCalls++;
+    const P object=(P)self;
     bool override=false;float saved=0;
-    if(avatarFadeStatus==1)for(const auto& target:avatarFadeTargets){
-        if(target.object!=(P)self||!validAvatarFadeTarget(target))continue;
-        saved=read<float>((P)self+0x184,-1);
+    if(avatarFadeStatus==1&&object&&read<P>(object)){
+        saved=read<float>(object+0x18c,-1);
         if(avatarFadeValue(saved)){
+            avatarFadeCount=1;
             override=avatarFadeEnabled&&saved!=1;
-            avatarFadeRequested=static_cast<int>(saved*1000);avatarFadeOutput=override?1000:static_cast<int>(saved*1000);
-            if(override){write<float>((P)self+0x184,1);avatarFadeOverrides++;}
+            avatarFadeRequested=static_cast<int>(saved*1000);
+            avatarFadeOutput=override?1000:static_cast<int>(saved*1000);
+            if(override){write<float>(object+0x18c,1);avatarFadeOverrides++;}
         }
-        break;
     }
     originalAvatarFadeRecalculate(self,method);
-    if(override)write<float>((P)self+0x184,saved);
+    if(override)write<float>(object+0x18c,saved);
 }
 void updateAvatarFade(P address){
     if(avatarFadeStatus!=1)return;
