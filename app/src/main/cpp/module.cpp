@@ -71,6 +71,14 @@ bool classIs(P object,const char* name){
     }
     return false;
 }
+bool classContains(P object,const char* needle){
+    P klass=read<P>(object);char actual[128]{};
+    for(P field:{static_cast<P>(0x78),static_cast<P>(0x50)}){
+        P text=read<P>(klass+field);
+        if(readMemory(text,actual,sizeof(actual)-1)&&std::strstr(actual,needle))return true;
+    }
+    return false;
+}
 #include "uid_visibility.hpp"
 #include "crafting.hpp"
 #include "expedition.hpp"
@@ -85,14 +93,14 @@ bool classIs(P object,const char* name){
 #include "avatar_switch.hpp"
 #include "region_unlock.hpp"
 bool ready(P b){
-    if((read<uint8_t>(b+0x158099bc)&1)==0)return false;
     P root=read<P>(b+profile::singletonRoot);
-    P m=read<P>(root+0x8bc0),i=read<P>(root+0x8e20),s=read<P>(root+0x1030),v=read<P>(root+0xf48);
-    P p=read<P>(v+0x88),k=read<P>(s+0x58),mou=read<P>(s+0x30),bind=read<P>(i+0x20);
-    if(!classIs(m,"BOMCNPDGJOP")||!classIs(i,"MHCNPJOGAGH")||!classIs(bind,"JGAPEPKBJJP")||
-       !classIs(v,"ConfigVars")||!classIs(p,"PlatformVars")||!classIs(k,"Keyboard")||!classIs(mou,"Mouse"))return false;
-    P source=read<P>(mou+0x148),keys=read<P>(k+0x100);
-    if(!classIs(source,"UnityUnifiedMouseSource")||!classIs(keys,"UnityUnifiedKeyboardSource")||!classIs(read<P>(bind+0xa0),"Player"))return false;
+    if(!root)return false;
+    P m=read<P>(root+0x9110),i=read<P>(root+0x8f30),v=read<P>(root+0xf18),objA=read<P>(root+0xeb8);
+    if(!classIs(m,"IPMOMCBHCEE")||!classIs(i,"OGFHCKBNINB")||!classIs(v,"ConfigVars")||!objA)return false;
+    P p=read<P>(v+0x88),bind=read<P>(i+0xb8),k=read<P>(root+0x10c0),mou=read<P>(objA+0xc8);
+    if(!classIs(p,"PlatformVars")||!classIs(bind,"IAIBEHLKPBO")||!classIs(k,"Keyboard")||!classIs(mou,"Mouse"))return false;
+    P source=read<P>(mou+0x150),keys=read<P>(k+0x100);
+    if(!classIs(source,"UnityUnifiedMouseSource")||!classIs(keys,"UnityUnifiedKeyboardSource")||!classIs(read<P>(bind+0x40),"Player"))return false;
     manager=m;input=i;binding=bind;platform=p;keyboard=k;mouse=mou;mouseSource=source;keyboardSource=keys;return true;
 }
 void apply(P b){
@@ -100,7 +108,7 @@ void apply(P b){
     applyCalls++;
     if(!applied){
         if(!inputBaselineSaved){
-            baseline={read<int>(manager+0x370),read<int>(input+0x1a4),read<uint8_t>(platform+0x10),read<uint8_t>(platform+0x11),read<uint8_t>(keyboard+0xcd),read<uint8_t>(mouse+0xcd)};
+            baseline={read<int>(manager+0x350),read<int>(input+0x164),read<uint8_t>(platform+0x10),read<uint8_t>(platform+0x11),read<uint8_t>(keyboard+0xd5),read<uint8_t>(mouse+0xd5)};
             inputBaselineSaved=true;
         }
         // A main page created for mobile retains its controls and cursor policy
@@ -119,13 +127,13 @@ void apply(P b){
     setController(reinterpret_cast<void*>(keyboard),true,nullptr);
     setController(reinterpret_cast<void*>(mouse),true,nullptr);
     originalDeviceSetter(reinterpret_cast<void*>(manager),1,true,nullptr);
-    write<int>(input+0x1a4,2);
+    write<int>(input+0x164,2);
     reinterpret_cast<MapsSetter>(b+profile::selectMaps)(reinterpret_cast<void*>(binding),2,nullptr);
     applied=true;stage=2;log("PC UI and Rewired keyboard/mouse rule set applied");
 }
 void restore(P b){
     if(!applied)return;
-    write<int>(input+0x1a4,baseline.mode);
+    write<int>(input+0x164,baseline.mode);
     reinterpret_cast<MapsSetter>(b+profile::selectMaps)(reinterpret_cast<void*>(binding),baseline.mode,nullptr);
     originalDeviceSetter(reinterpret_cast<void*>(manager),baseline.device,true,nullptr);
     reinterpret_cast<ControllerSetter>(b+profile::setController)(reinterpret_cast<void*>(keyboard),baseline.keyboard!=0,nullptr);
@@ -133,7 +141,7 @@ void restore(P b){
     write<uint8_t>(platform+0x10,baseline.disableKeyboard);write<uint8_t>(platform+0x11,baseline.disableMouse);
     restoreLookFactors();applied=false;inputBaselineSaved=false;inputApplyRetryAt=0;stage=3;captured=false;log("Runtime input baseline restored");
 }
-bool pcModeLocked(){return focusGuard&&enabled&&stage==2&&applied&&read<int>(manager+0x370,-1)==1&&read<int>(input+0x1a4,-1)==2;}
+bool pcModeLocked(){return focusGuard&&enabled&&stage==2&&applied&&read<int>(manager+0x350,-1)==1&&read<int>(input+0x164,-1)==2;}
 void deviceSetterHook(void* self,int device,bool refresh,void* method){
     deviceRequests++;lastDevice=device;
     if(reinterpret_cast<P>(self)==manager&&device!=1&&pcModeLocked()){
@@ -180,11 +188,10 @@ void tickHook(void* self,void* method){
     try {
         if(b)updateGraphics(b);
         if(b&&ready(b)&&reinterpret_cast<P>(self)==manager){
-            if(enabled){if(!applied||read<int>(manager+0x370)!=1||read<int>(input+0x1a4)!=2)apply(b);}
+            if(enabled){if(!applied||read<int>(manager+0x350)!=1||read<int>(input+0x164)!=2)apply(b);}
             else restore(b);
             updateLookFactors();
-            updateAvatarFade(b);
-            cursor=read<int>(manager+0x340,1000);inputMode=read<int>(input+0x1a4,-1);
+            cursor=read<int>(manager+0x324,1000);inputMode=read<int>(input+0x164,-1);
             updateUidVisibility(b);
             updateCrafting(b);
             updateExpedition(b);
@@ -206,7 +213,7 @@ void mouseHook(void* self,void* data,void* method){
         std::lock_guard<std::mutex> guard(inputMutex);
         values[0]=relativeX;values[1]=relativeY;values[2]=scrollY;values[3]=scrollX;
         relativeX=relativeY=scrollY=scrollX=0;
-        P buttonsArray=read<P>(reinterpret_cast<P>(data)+0x10);
+        P buttonsArray=read<P>(reinterpret_cast<P>(data)+0x28);
         if(classIs(buttonsArray,"Boolean[]")&&read<int>(buttonsArray+0x18)==7){
             const unsigned current=buttons|pendingButtons;pendingButtons=0;
             for(unsigned n=0;n<7;n++)write<uint8_t>(buttonsArray+0x20+n,(current>>n)&1);
@@ -219,7 +226,7 @@ void mouseHook(void* self,void* data,void* method){
 void keyboardHook(void* self,void* data,void* method){
     originalKeyboard(self,data,method);
     if(!enabled||!applied||reinterpret_cast<P>(self)!=keyboardSource)return;
-    P keys=read<P>(reinterpret_cast<P>(data)+0x10),map=read<P>(keyboard+0x108);
+    P keys=read<P>(reinterpret_cast<P>(data)+0x28),map=read<P>(keyboard+0x108);
     if(!classIs(keys,"Boolean[]")||!classIs(map,"Int32[]"))return;
     int count=read<int>(keys+0x18),length=read<int>(map+0x18);
     if(count!=132||length<=271||length>512)return;
@@ -237,12 +244,41 @@ void install(P address){
     std::lock_guard<std::mutex> guard(installMutex);
     if(base||!hookFunction)return;
     base=address;stage=1;
+    bool corePins=true;
+    for(const auto& pin:profile::pins){
+        unsigned char bytes[16]{};
+        if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)){corePins=false;break;}
+    }
+    bool coreHooks=false;
+    if(corePins){
+        auto hook=[&](uintptr_t rva,void* replace,void** original){
+            return hookFunction((void*)(address+rva),replace,original)==0;
+        };
+        bool ok=true;
+        ok=hook(profile::setDevice,(void*)deviceSetterHook,(void**)&originalDeviceSetter)&&ok;
+        ok=hook(profile::switchInputMode,(void*)modeSwitchHook,(void**)&originalModeSwitch)&&ok;
+        ok=hook(profile::escapeRoutePredicate,(void*)escapeRouteHook,(void**)&originalEscapeRoute)&&ok;
+        ok=hook(profile::mouseUpdate,(void*)mouseHook,(void**)&originalMouse)&&ok;
+        ok=hook(profile::keyboardUpdate,(void*)keyboardHook,(void**)&originalKeyboard)&&ok;
+        coreHooks=ok;
+    }
     installPhoto(address);
     installGraphics(address);
     installUid(address);
+    installLookFactors(address);
+    installTouchLook(address);
+    installMapMouse(address);
     installAvatarFade(address);
     installTeamLoading(address);
-    log("Native hooks installed for pinned 7.3 ARM64 library (graphics + UID + avatar fade + team loading preview)");
+    installAvatarSwitch(address);
+    installRegionUnlock(address);
+    if(corePins&&coreHooks&&hookFunction((void*)(address+profile::tick),(void*)tickHook,(void**)&originalTick)==0){
+        log("Native hooks installed for pinned 7.3 ARM64 library (full core + features)");
+    }else{
+        if(!corePins)log("Core 7.3 pin validation failed; preview hooks remain active");
+        else if(!coreHooks)log("Core 7.3 hook installation failed; preview hooks remain active");
+        else log("Core 7.3 tick hook failed; preview hooks remain active");
+    }
 }
 int findModule(dl_phdr_info* info,size_t,void*){
     const char* name=info->dlpi_name;

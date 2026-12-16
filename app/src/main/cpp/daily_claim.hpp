@@ -7,8 +7,8 @@ std::atomic<int64_t> dailyRequestedAt{0};
 int64_t dailyLastCall=0,dailyAwaitUntil=0;
 P dailyAwaitObject=0;
 P dailyModule(P b){
-    const P object=read<P>(read<P>(b+profile::singletonRoot)+0xbed0);
-    return classIs(object,"PBICDDIHDAP")?object:0;
+    const P object=read<P>(read<P>(b+profile::singletonRoot)+0xcf30);
+    return classIs(object,"ANNKJBFJBDA")?object:0;
 }
 bool dailyRewardTaken(P b,P object){
     return reinterpret_cast<bool(*)(void*,void*)>(b+profile::dailyRewardTaken)(reinterpret_cast<void*>(object),nullptr);

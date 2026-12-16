@@ -77,7 +77,7 @@ public final class MainActivity extends Activity {
         text(intro,"让操作更顺手",22);
         text(intro,"画面、操控与便携工具，在管理页集中调整。",15);
         button(intro,"管理功能",v->selectPage(1));
-        text(homePage,"当前适配 · 国服 7.2 / ARM64",13);
+        text(homePage,"当前适配 · 国服 7.3 / ARM64",13);
         layout=card(categories[1]);
         Switch enabled=new Switch(this);enabled.setText("启用 PC 界面与原生键鼠");enabled.setTextColor(Color.WHITE);enabled.setChecked(prefs.getBoolean("enabled",true));enabled.setOnCheckedChangeListener((v,c)->prefs.edit().putBoolean("enabled",c).apply());layout.addView(enabled);
         layout=card(categories[1]);

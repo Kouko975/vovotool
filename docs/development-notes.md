@@ -2,7 +2,9 @@
 
 # 开发记录与构建说明
 
-当前版本：**0.1.34**。适配国服 `com.miHoYo.Yuanshen`，版本 `7.2.0_48751704_49008628`，ARM64。
+当前版本：**0.1.34**。适配国服 `com.miHoYo.Yuanshen`，版本 `7.3.0_49735282_49816948`，ARM64。
+
+未发布（7.3 适配）：native ARM64 偏移、类名与字段重新定位到国服 `7.3.0_49735282_49816948`，共 92 组 16 字节指纹；移除 `XposedEntry` 对 `versionName` 的精确限制，此后新版本仍会加载模块，由各功能自己的指纹校验决定是否启用。完整核心（PC 界面/原生键鼠、自动捕获、切人冷却、区域解锁）与全部画面、视角、地图/菜单鼠标、合成/探索/每日、扫码登录功能已在新版本实机验证，详见 [7.3 适配记录](7.3-adaptation.md)。
 
 0.1.34 新增「解除HyperOS对于原神的帧率限制」开关，仅 HyperOS 显示，默认关闭。开启后模块在 `com.miui.powerkeeper` 进程挂接 `DisplayFrameSetting` 的 `setScreenEffect` 与 `applyFpsViaPowerkeeper`，把图形设置中的帧率上限映射为系统刷新率策略：「跟随游戏」取面板最高刷新率，显式档位按 `min(所选, 面板最高)` 应用，不高于 60 FPS 时不干预。PowerKeeper 只能通过独立的 `system_fps` 查询读取 `enabled`、`system_fps_unlock`、`target_fps` 三列，不触发代理服务；原配置接口恢复为仅原神可读。非 HyperOS 不安装 Hook，保存时也不会写入开启状态。状态回显与实机验证范围见 [系统帧率限制解除](system-fps-unlock.md)。
 

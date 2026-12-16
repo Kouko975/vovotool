@@ -1,5 +1,8 @@
 from pathlib import Path
 import hashlib,json
+# Legacy 7.2 relocation table. Current 7.3 profiles are checked in as
+# app/src/main/cpp/profile.hpp + profile.json; the early exit below keeps this
+# script from regenerating the old 7.2 table over them.
 ROOT=Path(__file__).resolve().parents[1]
 profile_header=ROOT/'app/src/main/cpp/profile.hpp'
 if profile_header.is_file() and '7.3.0_49735282_49816948' in profile_header.read_text(encoding='utf8'):

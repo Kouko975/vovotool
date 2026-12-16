@@ -18,7 +18,7 @@ MenuMousePosition(*menuMousePosition)(void*)=nullptr;
 void(*menuFingerStart)(void*,int,void*)=nullptr;
 
 constexpr P easyTouchFingers=0xb8, stationaryTolerance=0x30, gesturePriority=0x2c;
-constexpr P fingerDelta=0x34, fingerIndex=0x40, fingerPosition=0x68, fingerPhase=0x70, fingerGesture=0x80;
+constexpr P fingerDelta=0x68, fingerIndex=0x38, fingerPosition=0x28, fingerPhase=0x78, fingerGesture=0x7c;
 constexpr int phaseBegan=0,phaseMoved=1,phaseCanceled=4,gestureDrag=1,gestureSwipe=2;
 
 P menuFingerSlot(P easyTouch){
