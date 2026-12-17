@@ -1,9 +1,9 @@
-"""Download official portable build tools to D: and verify Google package checksums."""
+"""Download portable build tools and verify Google package checksums."""
 from pathlib import Path
+import argparse
 import concurrent.futures,hashlib,json,time,urllib.request,xml.etree.ElementTree as ET,zipfile
 ROOT=Path(__file__).resolve().parents[1]
 CACHE=ROOT.parent/'downloads';DEST=ROOT.parent/'toolchain'
-CACHE.mkdir(exist_ok=True);DEST.mkdir(exist_ok=True)
 opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 def download(url,path,sha1=None):
  if path.exists() and (not sha1 or hashlib.file_digest(path.open('rb'),'sha1').hexdigest()==sha1):return
@@ -37,9 +37,23 @@ def xposed():
  path=ROOT/'app/libs/api-82.jar';path.parent.mkdir(parents=True,exist_ok=True)
  expected='f48c635f1c7469fdec0e00ad2ea0b7a6b2f5b55065784a35b7ca3a84615e8e25'
  if not path.exists():
-  download('https://maven.aliyun.com/repository/public/de/robv/android/xposed/api/82/api-82.jar',path)
+  try:
+   download('https://api.xposed.info/de/robv/android/xposed/api/82/api-82.jar',path)
+  except OSError:
+   download('https://maven.aliyun.com/repository/public/de/robv/android/xposed/api/82/api-82.jar',path)
  if hashlib.file_digest(path.open('rb'),'sha256').hexdigest()!=expected:raise RuntimeError('Xposed compile-only API checksum mismatch')
  print('Ready Xposed API',flush=True)
-with concurrent.futures.ThreadPoolExecutor(5) as ex:
- tasks=[ex.submit(package,key) for key in ['build-tools;35.0.0','platforms;android-35','ndk;27.2.12479018']]+[ex.submit(jdk),ex.submit(xposed)]
- for task in concurrent.futures.as_completed(tasks):task.result()
+def main():
+ parser=argparse.ArgumentParser(description=__doc__)
+ parser.add_argument('--xposed-only',action='store_true',help='Use an existing JDK and Android SDK')
+ if parser.parse_args().xposed_only:
+  xposed()
+  return
+ CACHE.mkdir(exist_ok=True);DEST.mkdir(exist_ok=True)
+ download('https://dl.google.com/android/repository/repository2-3.xml',CACHE/'repository2-3.xml')
+ with concurrent.futures.ThreadPoolExecutor(5) as ex:
+  tasks=[ex.submit(package,key) for key in ['build-tools;35.0.0','platforms;android-35','ndk;27.2.12479018']]+[ex.submit(jdk),ex.submit(xposed)]
+  for task in concurrent.futures.as_completed(tasks):task.result()
+
+if __name__=='__main__':
+ main()

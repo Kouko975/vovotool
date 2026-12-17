@@ -1,0 +1,81 @@
+name: Build APK
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    environment:
+      name: &signing-env ${{ github.repository == 'Qi-2007/vovotool' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && 'apk-signing' || 'preview' }}
+      deployment: false
+    env:
+      SIGNING_ENV: *signing-env
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Prepare Android SDK and JDK 21
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_21_X64
+          "JAVA_HOME=$env:JAVA_HOME" >> $env:GITHUB_ENV
+          $manager = Get-Item "$env:ANDROID_HOME\cmdline-tools\*\bin\sdkmanager.bat" | Select-Object -First 1
+          & $manager.FullName "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+
+      - name: Download and verify Xposed API
+        run: python tools/setup_toolchain.py --xposed-only
+
+      - name: Build preview APK with a temporary key
+        if: env.SIGNING_ENV == 'preview'
+        run: python tools/build.py --system-sdk
+
+      - name: Build main APK and verify signing certificate
+        if: env.SIGNING_ENV == 'apk-signing'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.VOVOTOOL_KEYSTORE_BASE64 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$env:KEYSTORE_BASE64) { throw 'Missing signing keystore' }
+          $key = Join-Path $env:GITHUB_WORKSPACE 'signing/debug.keystore'
+          New-Item -ItemType Directory -Path (Split-Path $key) | Out-Null
+          try {
+            [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:KEYSTORE_BASE64))
+            Remove-Item Env:KEYSTORE_BASE64
+            python tools/build.py --system-sdk
+            if ($LASTEXITCODE) { throw 'APK build failed' }
+            $apk = Get-Item 'dist/vovotool-*-arm64.apk'
+            $signer = "$env:ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar"
+            $cert = & "$env:JAVA_HOME/bin/java.exe" -jar $signer verify --print-certs $apk.FullName
+            $expected = '572056add8b1921adb1975b399bbdf4d1e4d64d90f7f2936f9b6d63b8edf1faf'
+            if ($LASTEXITCODE -or $cert -notcontains "Signer #1 certificate SHA-256 digest: $expected") {
+              throw 'APK signing certificate mismatch'
+            }
+            Write-Output "Verified signing certificate SHA-256: $expected"
+          } finally {
+            Remove-Item -LiteralPath $key -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.SIGNING_ENV == 'apk-signing' && 'vovotool-arm64' || 'vovotool-arm64-preview' }}
+          path: dist/vovotool-*-arm64.apk
+          if-no-files-found: error
+          retention-days: 14
