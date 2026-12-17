@@ -113,7 +113,10 @@
 
 推送到任意分支或向 `main` 提交、更新 PR 时，GitHub Actions 会自动编译 ARM64 APK。也可进入 [Build APK](https://github.com/Qi-2007/vovotool/actions/workflows/build-apk.yml)，点击 **Run workflow** 手动构建。
 
-打开成功的运行记录，在 **Artifacts** 下下载 `vovotool-arm64`，解压后即可找到 APK。产物保留 14 天。每次构建使用新生成的调试签名，无法覆盖安装签名不同的版本。卸载旧版会清除应用数据。
+打开成功的运行记录，在 **Artifacts** 下下载并解压，产物保留 14 天。
+
+- **`vovotool-arm64`**：本仓库 `main` 的推送和手动构建使用固定签名，构建时校验证书指纹。包名、签名一致且版本号（`versionCode`）不降低时，可以覆盖安装。
+- **`vovotool-arm64-preview`**：其他分支、PR 和 Fork 使用临时签名。预览包和旧的临时签名包无法直接升级到固定签名版。卸载应用会清除应用数据。
 
 ### 本地编译
 
