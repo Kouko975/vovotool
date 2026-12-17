@@ -97,6 +97,7 @@ def main() -> int:
     ap.add_argument('--cn', required=True)
     ap.add_argument('--os', required=True)
     ap.add_argument('--known', required=True)
+    ap.add_argument('--profile', type=Path, default=Path(__file__).resolve().parents[1] / 'profiles/cn-7.3.json')
     ap.add_argument('--out', required=True)
     ap.add_argument('--rounds', type=int, default=12)
     ap.add_argument('--min-sim', type=float, default=0.9)
@@ -107,7 +108,7 @@ def main() -> int:
     cn = Path(args.cn).read_bytes()
     os_img = Path(args.os).read_bytes()
     known = load_known(json.loads(Path(args.known).read_text(encoding='utf8')),
-                       Path(args.known).with_name('profile.json'))
+                       args.profile)
     reverse = set(known.values())
     print(f'起点 {len(known)} 对')
 

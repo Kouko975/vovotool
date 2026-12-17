@@ -97,9 +97,11 @@ public final class MainActivity extends Activity {
         layout=card(categories[3]);
         Switch hideUid=new Switch(this);hideUid.setText("隐藏 UID（右下角及派蒙菜单）");hideUid.setTextColor(Color.WHITE);hideUid.setChecked(prefs.getBoolean("hide_uid",true));hideUid.setOnCheckedChangeListener((v,c)->prefs.edit().putBoolean("hide_uid",c).apply());layout.addView(hideUid);
         uidState=text(layout,"等待 UID 显示组件",14);
-        layout=card(categories[3]);
-        Switch qr=new Switch(this);qr.setText("扫码登录入口");qr.setTextColor(Color.WHITE);qr.setChecked(prefs.getBoolean("qr_login",true));qr.setOnCheckedChangeListener((v,c)->prefs.edit().putBoolean("qr_login",c).apply());layout.addView(qr);
-        text(layout,"在游戏登陆弹窗页左上角添加扫码登陆入口。",14);
+        if(Settings.GAME.equals(active)){
+            layout=card(categories[3]);
+            Switch qr=new Switch(this);qr.setText("扫码登录入口");qr.setTextColor(Color.WHITE);qr.setChecked(prefs.getBoolean("qr_login",true));qr.setOnCheckedChangeListener((v,c)->prefs.edit().putBoolean("qr_login",c).apply());layout.addView(qr);
+            text(layout,"在国服账号弹窗左上角添加扫码登录入口。",14);
+        }
         layout=card(categories[2]);
         Switch craft=new Switch(this);craft.setText("随身合成台");craft.setTextColor(Color.WHITE);craft.setChecked(prefs.getBoolean("portable_craft",true));craft.setOnCheckedChangeListener((v,c)->prefs.edit().putBoolean("portable_craft",c).apply());layout.addView(craft);
         shortcutButton=button(layout,"设置快捷键 · "+craftShortcut(),v->recordShortcut("craft"));
@@ -227,14 +229,12 @@ public final class MainActivity extends Activity {
     private void updateAdapterText(){
         if(adapterText==null)return;
         boolean os=Settings.GAME_OS.equals(Settings.activeGame(this));
-        adapterText.setText("当前适配 · "+(os?"国际服":"国服")+" 7.2 / ARM64");
+        adapterText.setText("当前适配 · "+(os?"国际服":"国服")+" 7.3 / ARM64");
         if(regionTabs!=null)regionTabs.select(os?1:0);
     }
     private void openGame(){
         String active=Settings.activeGame(this);
         Intent game=getPackageManager().getLaunchIntentForPackage(active);
-        if(game==null)game=getPackageManager().getLaunchIntentForPackage(Settings.GAME);
-        if(game==null)game=getPackageManager().getLaunchIntentForPackage(Settings.GAME_OS);
         if(game!=null)startActivity(game);else Toast.makeText(this,"未找到原神",Toast.LENGTH_SHORT).show();
     }
     private LinearLayout column(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.VERTICAL);return v;}
@@ -271,7 +271,7 @@ public final class MainActivity extends Activity {
         text(app,"沃沃头",24);
         try{text(app,"版本 "+getPackageManager().getPackageInfo(getPackageName(),0).versionName+" 仅供学习研究，免费开源，禁止售卖",14);}catch(Exception ignored){}
         text(app,getPackageName(),14);
-        LinearLayout info=card(aboutPage);text(info,"使用说明",20);text(info,"在 LSPosed 中启用沃沃头，作用域仅勾选原神。更新模块后，请重新启动游戏。",15);text(info,"图形设置保存后，下次启动原神生效。其他开关和快捷键通常约 1 秒生效。",15);
+        LinearLayout info=card(aboutPage);text(info,"使用说明",20);text(info,"在 LSPosed 中启用沃沃头，作用域勾选使用的原神区服。更新模块后，请重新启动游戏。",15);text(info,"图形设置保存后，下次启动原神生效。其他开关和快捷键通常约 1 秒生效。",15);
         text(info,"模块不修改游戏文件或系统分区。",14);
         FrameLayout navHost=new FrameLayout(this);
         navigation=new FloatingNavigation(this,ui,index->selectPage(index));
@@ -327,8 +327,9 @@ public final class MainActivity extends Activity {
                 case 2:state.setText("原神已连接 · 原生键鼠已启用");break;
                 case 3:state.setText("原神已连接 · 已恢复输入基线");break;
                 case -10:state.setText("当前原神版本不受支持，未应用修改");break;
-                case -1:state.setText("游戏代码校验失败，未应用修改");break;
-                case -2:case -3:state.setText("本次加载失败，请查看 LSPosed 日志");break;
+                case 4:state.setText("原神已连接 · 原生键鼠未启用");break;
+                case -1:state.setText("核心输入校验失败，原生键鼠不可用");break;
+                case -2:case -3:state.setText("核心输入加载失败，请查看 LSPosed 日志");break;
                 default:state.setText("模块已连接，等待游戏完成加载");
             }
         }else state.setText("等待原神连接 · 请确认 LSPosed 已启用");
@@ -336,7 +337,6 @@ public final class MainActivity extends Activity {
         if(fresh&&sw.length==14){
             if(sw[0]<0)avatarSwitchState.setText("切人冷却适配失败，本次未启用");
             else if(sw[1]==0)avatarSwitchState.setText("切人冷却保持原样");
-            else if(!prefs.getBoolean("enabled",true))avatarSwitchState.setText("快速切人随模块主开关关闭");
             else if(sw[0]==1)avatarSwitchState.setText("快速切人已启用 · 头像倒计时已移除");
             else avatarSwitchState.setText("切人冷却功能等待加载");
         }else avatarSwitchState.setText("切人冷却功能等待游戏连接");
@@ -358,6 +358,7 @@ public final class MainActivity extends Activity {
             switch(u[0]){
                 case 2:uidState.setText("已隐藏 UID");break;
                 case 3:uidState.setText("UID 显示已恢复");break;
+                case -1:uidState.setText("UID 隐藏校验失败，本次未启用");break;
                 case -2:uidState.setText("UID 文字校验失败，本次停止调整");break;
                 case 1:uidState.setText("等待 UID 显示组件");break;
                 default:uidState.setText("UID 隐藏未启用");
@@ -367,6 +368,7 @@ public final class MainActivity extends Activity {
         if(fresh&&craft.length==6){
             if(craft[1]==0)craftState.setText("随身合成台未启用");
             else switch(craft[0]){
+                case -6:craftState.setText("随身合成台适配校验失败，本次未启用");break;
                 case 1:case 2:craftState.setText("正在打开合成界面");break;
                 case 3:craftState.setText("上次已成功打开合成界面");break;
                 case -1:craftState.setText("请回到大世界可操作状态后按 "+craftShortcut());break;
@@ -379,6 +381,7 @@ public final class MainActivity extends Activity {
         if(fresh&&daily.length==6){
             if(daily[1]==0)dailyState.setText("随身日委领取未启用");
             else switch(daily[0]){
+                case -6:dailyState.setText("日委领取适配校验失败，本次未启用");break;
                 case 1:dailyState.setText("正在提交日委领取");break;
                 case 2:dailyState.setText("已调用原生领取，请查看游戏提示或确认界面");break;
                 case 3:dailyState.setText("已确认本次日委奖励领取");break;
@@ -394,6 +397,7 @@ public final class MainActivity extends Activity {
         if(fresh&&expedition.length==6){
             if(expedition[1]==0)expeditionState.setText("随身探索派遣未启用");
             else switch(expedition[0]){
+                case -6:expeditionState.setText("探索派遣适配校验失败，本次未启用");break;
                 case 1:case 2:expeditionState.setText("正在打开探索派遣界面");break;
                 case 3:expeditionState.setText("上次已成功打开探索派遣界面");break;
                 case -1:expeditionState.setText("请回到大世界可操作状态后按 "+expeditionShortcut());break;

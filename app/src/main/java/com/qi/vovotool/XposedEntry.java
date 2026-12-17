@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.pm.PackageInfo;
-import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.KeyEvent;
 import android.view.View;
@@ -23,21 +22,17 @@ public final class XposedEntry implements IXposedHookLoadPackage {
             else XposedBridge.log("vovotool: system frame rate hook skipped on non-HyperOS");
             return;
         }
-        if(!Settings.isGame(load.packageName) || !Settings.isGame(load.processName))return;
+        if(!Settings.isGame(load.packageName) || !load.packageName.equals(load.processName))return;
         XposedHelpers.findAndHookMethod(Application.class,"attach",Context.class,new XC_MethodHook(){
             @Override protected void afterHookedMethod(MethodHookParam param) {
                 if(installed)return;
                 Context context=(Context)param.args[0];
                 try {
                     PackageInfo info=context.getPackageManager().getPackageInfo(load.packageName,0);
-                    if(!Settings.VERSION.equals(info.versionName)) {
-                        XposedBridge.log("vovotool: unsupported game version "+info.versionName+" ("+load.packageName+")");
-                        Bundle report=new Bundle();report.putIntArray("state",new int[]{-10});
-                        context.getContentResolver().call(Settings.URI,"report",null,report);return;
-                    }
-                    NativeBridge.load(context);GameConfiguration.load(context);installJavaHooks(context.getClassLoader());installed=true;
+                    NativeBridge.load(context);GameConfiguration.load(context);installJavaHooks(context.getClassLoader());
                     if(Settings.GAME.equals(load.packageName))QrLoginBridge.install(context.getClassLoader());
-                    XposedBridge.log("vovotool: module loaded for "+load.packageName+" "+info.versionName);
+                    installed=true;
+                    XposedBridge.log("vovotool: module loaded for "+info.versionName);
                 } catch(Throwable e) { XposedBridge.log(e); }
             }
         });
@@ -58,10 +53,7 @@ public final class XposedEntry implements IXposedHookLoadPackage {
         Class<?> gameActivity=XposedHelpers.findClass("com.miHoYo.GetMobileInfo.MainActivity",loader);
         XposedBridge.hookMethod(inheritedMethod(gameActivity,"dispatchTouchEvent",MotionEvent.class),new XC_MethodHook(){
             @Override protected void beforeHookedMethod(MethodHookParam p){
-                MotionEvent ev=(MotionEvent)p.args[0];
-                MotionEvent touch=CaptureController.mouseToTouch(ev);
-                if(touch!=null){p.args[0]=touch;return;}   // 替换成触摸事件，交给游戏正常分发
-                if(CaptureController.onTouch((Activity)p.thisObject,ev))p.setResult(true);
+                if(CaptureController.onTouch((Activity)p.thisObject,(MotionEvent)p.args[0]))p.setResult(true);
             }
         });
         XposedBridge.hookMethod(inheritedMethod(gameActivity,"onWindowFocusChanged",boolean.class),new XC_MethodHook(){

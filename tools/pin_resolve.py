@@ -11,7 +11,7 @@
   4. 拿 pin 处的 8 条指令形态跟候选处逐条比相似度，>= 阈值才算命中
 
 用法：
-    python3 tools/pin_resolve.py --cn CN.so --os OS.so --pins profile.json \
+    python3 tools/pin_resolve.py --cn CN.so --os OS.so --pins profiles/cn-7.3.json \
         --map os_callmap2.json --draft os_profile_draft.json --report pin_report.json
 """
 from __future__ import annotations

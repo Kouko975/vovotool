@@ -14,7 +14,7 @@
 用法：
     python3 tools/match_os.py \
         --base libyuanshen_cn.so --target libyuanshen_os.so \
-        --profile profile.json --out os_profile.json
+        --profile profiles/cn-7.3.json --out os_profile_draft.json
 """
 from __future__ import annotations
 

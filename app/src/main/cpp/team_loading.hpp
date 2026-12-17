@@ -8,27 +8,26 @@ bool(*originalTeamLoading)(void*,void*)=nullptr;
 bool teamLoadingHook(void* iterator,void* method){
     teamLoadingCalls++;
     P owner=0;float saved=0;bool shorten=false;
-    if(teamLoadingStatus==1&&enabled&&teamLoadingEnabled&&windowFocused&&
-       classIs((P)iterator,"GDMACLLPFAL")&&read<int>((P)iterator+0x20)==1){
-        owner=read<P>((P)iterator+0x18);
-        if(classIs(owner,"BFIFKIIDFKN")){
-            float elapsed=read<float>(owner+0x6a4,-1);saved=read<float>(owner+0x610,-1);
+    if(teamLoadingStatus==1&&teamLoadingEnabled&&windowFocused&&
+       classIs((P)iterator,gameClasses().teamIterator)&&read<int>((P)iterator+offsets().teamStep)==1){
+        owner=read<P>((P)iterator+offsets().teamOwner);
+        if(classIs(owner,gameClasses().mainPage)&&owner==topUiContext()&&contextPageIs(owner,u"InLevelMainPage")){
+            float elapsed=read<float>(owner+offsets().teamElapsed,-1);saved=read<float>(owner+offsets().teamDuration,-1);
             const bool valid=std::isfinite(saved)&&saved>=0&&saved<=60&&std::isfinite(elapsed)&&elapsed>=0&&elapsed<=120;
             if(valid){teamLoadingDuration=static_cast<int>(saved*1000);teamLoadingElapsed=static_cast<int>(elapsed*1000);}
-            shorten=valid&&owner==topUiContext()&&contextPageIs(owner,u"InLevelMainPage")&&
-                read<int>(owner+0x1b4,-1)==0&&read<int>(owner+0x1e4,-1)==3;
-            if(shorten){write<float>(owner+0x610,0);teamLoadingSkipped++;}
+            shorten=valid&&read<int>(owner+offsets().pageActive,-1)==0&&read<int>(owner+offsets().pageLoaded,-1)==3;
+            if(shorten){write<float>(owner+offsets().teamDuration,0);teamLoadingSkipped++;}
             else teamLoadingWaiting++;
         }
     }
     bool result=originalTeamLoading(iterator,method);
-    if(shorten)write<float>(owner+0x610,saved);
+    if(shorten)write<float>(owner+offsets().teamDuration,saved);
     return result;
 }
 void installTeamLoading(P address){
-    for(const auto& pin:profile::teamLoadingPins){unsigned char bytes[16]{};
+    for(const auto& pin:profile::active->teamLoadingPins){unsigned char bytes[16]{};
         if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)){teamLoadingStatus=-1;return;}}
-    if(hookFunction((void*)(address+profile::teamLoadingMoveNext),(void*)teamLoadingHook,(void**)&originalTeamLoading)){
+    if(hookFunction((void*)(address+profile::active->teamLoadingMoveNext),(void*)teamLoadingHook,(void**)&originalTeamLoading)){
         teamLoadingStatus=-2;return;
     }
     teamLoadingStatus=1;

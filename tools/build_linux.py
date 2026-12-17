@@ -28,6 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TC = Path(os.environ.get("VOVOTOOL_TC", Path.home() / "work/toolchain-linux"))
 BUILD = ROOT / "build"
 OUT = ROOT / "dist"
+if "--no-hooks" in sys.argv or "--define" in sys.argv:
+    sys.exit("This build does not support --no-hooks or --define")
 SKIP_NATIVE = "--skip-native" in sys.argv
 
 BUILD.mkdir(exist_ok=True)
@@ -69,10 +71,7 @@ for p, what in ((TOOLS, "build-tools 35"), (ANDROID, "platform-35 android.jar"),
     if not Path(p).exists():
         sys.exit(f"缺少 {what}: {p}")
 
-# profile.hpp is checked in and verified; do NOT regenerate it during build.
-# generate_profile.py is a manual retargeting tool that reads a local research
-# library when present and would overwrite profile.hpp with a stale address
-# table (missing newer fields such as graphicsFpsSlot / readyFlag / pinsCount).
+run([sys.executable, ROOT / "tools/generate_profile.py", "--check"])
 
 native = BUILD / "lib/arm64-v8a"
 native.mkdir(parents=True, exist_ok=True)
@@ -84,16 +83,6 @@ else:
     common = [LLVM / "clang++", "--target=aarch64-linux-android26", "-std=c++17", "-O2",
               "-Wall", "-Wextra", "-fvisibility=hidden", "-static-libstdc++",
               "-Wl,-z,max-page-size=16384"]
-    # 国际服构建：换用 profile_os.hpp 里的地址表
-    for i,a in enumerate(sys.argv):
-        if a=="--define" and i+1<len(sys.argv):
-            common.append(f"-D{sys.argv[i+1]}")
-    if "--no-hooks" in sys.argv:
-        common += ["-DVOVO_NO_HOOKS"]
-        print("诊断模式：不装任何钩子", flush=True)
-    if "--os" in sys.argv:
-        common += ["-DVOVO_OS_BUILD"]
-        print("国际服模式：链接 profile_os.hpp", flush=True)
     run(common + ["-fPIC", "-shared", ROOT / "app/src/main/cpp/module.cpp", "-llog", "-ldl",
                   "-o", native / "libgipc.so"])
     run(common + ["-fPIE", "-pie", ROOT / "app/src/main/cpp/touchpad_proxy.cpp",

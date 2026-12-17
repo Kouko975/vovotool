@@ -8,8 +8,8 @@ void(*realPhotoRead)(void*,const PhotoRect*,int,int,bool)=nullptr;
 bool(*photoResize)(void*,int,int)=nullptr;
 bool photoTextureSize(void* object,int& w,int& h){
     P managed=reinterpret_cast<P>(object);if(!classIs(managed,"Texture2D"))return false;
-    P native=read<P>(managed+0x10),table=read<P>(native);
-    auto width=read<int(*)(void*)>(table+0x150),height=read<int(*)(void*)>(table+0x158);
+    P native=read<P>(managed+offsets().nativeObject),table=read<P>(native);
+    auto width=read<int(*)(void*)>(table+offsets().photoWidthGetter),height=read<int(*)(void*)>(table+offsets().photoHeightGetter);
     if(!native||!width||!height)return false;
     w=width(reinterpret_cast<void*>(native));h=height(reinterpret_cast<void*>(native));
     return w>0&&h>0&&w<=8192&&h<=8192;
@@ -37,8 +37,8 @@ void photoReadHook(void* texture,const PhotoRect* rect,int dx,int dy,bool recalc
     realPhotoRead(texture,actual,dx,dy,recalc);photoReads++;
 }
 void installPhoto(P address){
-    for(const auto& pin:profile::photoPins){unsigned char bytes[16]{};if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)){photoStatus=-1;return;}}
-    photoResize=reinterpret_cast<decltype(photoResize)>(address+profile::photoResize);
-    if(hookFunction((void*)(address+profile::photoRead),(void*)photoReadHook,(void**)&realPhotoRead)){photoStatus=-2;return;}
+    for(const auto& pin:profile::active->photoPins){unsigned char bytes[16]{};if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)){photoStatus=-1;return;}}
+    photoResize=reinterpret_cast<decltype(photoResize)>(address+profile::active->photoResize);
+    if(hookFunction((void*)(address+profile::active->photoRead),(void*)photoReadHook,(void**)&realPhotoRead)){photoStatus=-2;return;}
     photoStatus=1;photoReady=true;
 }

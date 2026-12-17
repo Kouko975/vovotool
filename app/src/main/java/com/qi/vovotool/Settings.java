@@ -11,7 +11,7 @@ public final class Settings {
     static final String TOUCHPAD_COMPAT="touchpad_compat";
     public static final String GAME="com.miHoYo.Yuanshen";
     public static final String GAME_OS="com.miHoYo.GenshinImpact";
-    public static final String VERSION="7.2.0_48751704_49008628";
+    public static final String VERSION="7.3.0_49735282_49816948";
     static boolean isGame(String name){return GAME.equals(name)||GAME_OS.equals(name);}
     public static final Uri URI=Uri.parse("content://"+PACKAGE+".config/state");
     private static long lastWakeup=-5000;
@@ -23,14 +23,17 @@ public final class Settings {
     public static String activeGame(Context context){return meta(context).getString(ACTIVE_KEY,GAME);}
     public static void setActiveGame(Context context,String game){
         if(!isGame(game))return;
-        meta(context).edit().putString(ACTIVE_KEY,game).apply();
+        synchronized(ConfigProvider.class){
+            meta(context).edit().putString(ACTIVE_KEY,game).apply();
+            ConfigProvider.clearReports();
+        }
     }
     /** 按区服取配置文件：国服 settings_cn，国际服 settings_os。首次使用时迁移旧 settings。 */
     public static SharedPreferences preferencesFor(Context context,String game){
         String file=GAME.equals(game)?"settings_cn":"settings_os";
         SharedPreferences target=context.getSharedPreferences(file,Context.MODE_PRIVATE);
         SharedPreferences legacy=context.getSharedPreferences("settings",Context.MODE_PRIVATE);
-        if(!target.contains("enabled")&&legacy.contains("enabled")){
+        if(GAME.equals(game)&&target.getAll().isEmpty()&&!legacy.getAll().isEmpty()){
             android.content.SharedPreferences.Editor e=target.edit();
             for(java.util.Map.Entry<String,?> entry:legacy.getAll().entrySet()){
                 Object v=entry.getValue();
@@ -47,11 +50,11 @@ public final class Settings {
     /** 主页/管理页使用的配置：跟随当前选中区服。 */
     public static SharedPreferences preferences(Context context){return preferencesFor(context,activeGame(context));}
     /** 调用方 uid 对应的游戏配置；用于 ContentProvider 按包名分流。 */
-    public static SharedPreferences preferencesForCaller(Context context,int uid){
-        String game=GAME;
+    static String gameForCaller(Context context,int uid){
+        if(uid==android.os.Process.myUid())return activeGame(context);
         String[] packages=context.getPackageManager().getPackagesForUid(uid);
-        if(packages!=null)for(String name:packages)if(isGame(name)){game=name;break;}
-        return preferencesFor(context,game);
+        if(packages!=null)for(String name:packages)if(isGame(name))return name;
+        throw new SecurityException("Unexpected caller");
     }
     static int developerLevel(SharedPreferences p){return DeveloperMode.normalize(p.getInt(DeveloperMode.LEVEL_KEY,0));}
     static boolean effective(SharedPreferences p,String key,boolean fallback){

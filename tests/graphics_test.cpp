@@ -17,14 +17,8 @@ bool readMemory(P,void*,size_t){return false;}
 bool classIs(P p,const char* n){return emulate&&((p==0x1000&&std::strcmp(n,"PostProcessLayer")==0)||(p==0x2000&&std::strcmp(n,"Camera")==0)||(p==0x3000&&std::strcmp(n,"RenderTexture")==0)||(p==0x5000&&std::strcmp(n,"Texture2D")==0));}
 void* fakeMainCamera(void*){return (void*)0x2000;}
 int (*hookFunction)(void*,void*,void**)=nullptr;
-namespace profile {
-struct Pin{P rva;unsigned char bytes[16];};constexpr Pin graphicsPins[]={{0,{}}};
-constexpr P graphicsQualityFloat=0,graphicsVulkanInitialize=0;
-constexpr P graphicsScreenWidth=0,graphicsScreenHeight=0,graphicsRebuildScene=0,graphicsPostProcessUpdate=0,graphicsPrepareScene=0;
-constexpr P graphicsSetResolution=0;
-const P graphicsMainCamera=reinterpret_cast<P>(fakeMainCamera);
-constexpr Pin photoPins[]={{0,{}}};constexpr P photoRead=0,photoResize=0;
-}
+#include "profile.hpp"
+void updateUidVisibility(P){}
 #include "graphics.hpp"
 #include "photo.hpp"
 PhotoRect seenPhoto{};const PhotoRect* seenPhotoPointer=nullptr;
@@ -50,7 +44,17 @@ void fakeRebuild(void*,void*){
     write<int>(0x40e0,int(std::floor(read<int>(0x1094)*gain))&~1);write<int>(0x40e4,int(std::floor(read<int>(0x1098)*gain))&~1);
 }
 int main(){
+    auto mock=profile::cn;
+    mock.graphicsMainCamera=(P)&fakeMainCamera;
+    profile::active=&mock;
     graphicsVerified=true;photoReady=true;
+    auto deviceReset=+[](VkCommandBuffer,VkCommandBufferResetFlags){return VK_NOT_READY;};
+    auto instance=(PFN_vkResetCommandBuffer)interceptRenderProc<false>("vkResetCommandBuffer",(PFN_vkVoidFunction)fakeReset);
+    auto device=(PFN_vkResetCommandBuffer)interceptRenderProc<true>("vkResetCommandBuffer",(PFN_vkVoidFunction)deviceReset);
+    assert(instance(nullptr,0)==VK_SUCCESS&&device(nullptr,0)==VK_NOT_READY&&graphicsError==0);
+    assert(interceptRenderProc<true>("vkResetCommandBuffer",(PFN_vkVoidFunction)fakeReset)==(PFN_vkVoidFunction)fakeReset);
+    assert(graphicsError==-7&&device(nullptr,0)==VK_NOT_READY);
+    graphicsError=0;
     GraphicsConfig c;c.active=true;c.resolution=true;c.nativeWidth=3200;c.nativeHeight=2000;c.width=2240;c.height=1400;c.path=2;
     auto s=chooseRenderSize(3200,2000,true,c);assert(!s.changed());
     assert(!chooseRenderSize(2429,1518,false,c).changed()); // output/photo dimensions remain native
@@ -90,7 +94,7 @@ int main(){
     graphicsRequested.fps=30;assert(graphicsConfiguration().fps==90); // pending until next process
     graphicsConfigured=false;graphicsFrozen=false;graphicsApplied={};assert(!graphicsConfiguration().active);
     graphicsConfigured=true;graphicsRequested.active=true;assert(!graphicsConfiguration().active); // failed startup read stays transparent
-    realCreateFrame=fakeFrame;realBeginPass=fakeBegin;realEndPass=fakeEnd;realResetCommand=fakeReset;
+    realCreateFrame[0]=fakeFrame;realBeginPass[0]=fakeBegin;realEndPass[0]=fakeEnd;realResetCommand[0]=fakeReset;
     renderViews[100]={3200,2000,2240,1400};renderViews[101]=renderViews[100];
     VkImageView views[]={(VkImageView)100,(VkImageView)101};VkFramebufferCreateInfo info{};
     info.attachmentCount=2;info.pAttachments=views;info.width=3200;info.height=2000;info.layers=1;VkFramebuffer frame{};
@@ -101,9 +105,9 @@ int main(){
     beginPassHook(cmd,&pass,VK_SUBPASS_CONTENTS_INLINE);resetCommandHook(cmd,0);assert(commandRenderSize(cmd).width==0);
     views[1]=(VkImageView)999;createFrameHook(nullptr,&info,nullptr,&frame);assert(seenFrame.width==3200);
     graphicsApplied=c;graphicsApplied.active=true;graphicsApplied.resolution=true;graphicsApplied.effects=false;
-    realCreateSwap=fakeSwap;VkSwapchainCreateInfoKHR swap{};swap.imageExtent={2429,1518};VkSwapchainKHR chain{};
+    realCreateSwap[0]=fakeSwap;VkSwapchainCreateInfoKHR swap{};swap.imageExtent={2429,1518};VkSwapchainKHR chain{};
     createSwapHook(nullptr,&swap,nullptr,&chain);assert(seenSwap.width==2429&&seenSwap.height==1518);
-    realCopyImageToBuffer=fakeCopy;renderImages[700]={2429,1518,2429,1518};VkBufferImageCopy region{};region.imageExtent={2429,1518,1};
+    realCopyImageToBuffer[0]=fakeCopy;renderImages[700]={2429,1518,2429,1518};VkBufferImageCopy region{};region.imageExtent={2429,1518,1};
     copyImageToBufferHook(nullptr,(VkImage)700,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,{},1,&region);assert(renderReadbackErrors==0&&renderReadbacks==1);
     renderImages[700]={2429,1518,1920,1200};copyImageToBufferHook(nullptr,(VkImage)700,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,{},1,&region);assert(renderReadbackErrors==1); // detect the old photo regression
     for(float gain:{.5f,.6075f,.67f,.8f,1.f})for(int target:{1280,1920,2560,3200}){

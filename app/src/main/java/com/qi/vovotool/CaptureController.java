@@ -202,31 +202,6 @@ public final class CaptureController {
     public static void onWindowFocus(Activity activity,boolean focused){
         CaptureController c=current;if(c!=null&&c.activity==activity&&!c.stopped)c.updateFocus(focused);
     }
-    // 地图页(cursor=55 的 UI 页面)把鼠标绝对事件改写成触摸事件，
-    // 让游戏的拖动手势识别生效（游戏只认 SOURCE_TOUCHSCREEN 的拖动）。
-    // 返回 null 表示无需转换。用反射设置 mSource，兼容各 Android 版本。
-    public static MotionEvent mouseToTouch(MotionEvent e){
-        if(e==null||e.isFromSource(InputDevice.SOURCE_TOUCHSCREEN))return null;
-        int src=e.getSource();
-        if((src&0x2002)!=0x2002)return null;   // 只处理绝对鼠标 0x2002
-        int[] st=NativeBridge.state();
-        if(st[2]==-1)return null;              // 大世界鼠标独占时不转（转视角走另一条路）
-        int action=e.getActionMasked();
-        if(action!=MotionEvent.ACTION_DOWN && action!=MotionEvent.ACTION_MOVE &&
-           action!=MotionEvent.ACTION_UP && action!=MotionEvent.ACTION_CANCEL)return null;
-        try{
-            MotionEvent t=MotionEvent.obtain(e.getDownTime(),e.getEventTime(),action,
-                    e.getX(),e.getY(),e.getMetaState());
-            try{
-                java.lang.reflect.Field f=MotionEvent.class.getDeclaredField("mSource");
-                f.setAccessible(true);f.setInt(t,InputDevice.SOURCE_TOUCHSCREEN);
-            }catch(Throwable ignored){
-                try{t.setSource(InputDevice.SOURCE_TOUCHSCREEN);}catch(Throwable ignored2){}
-            }
-            return t;
-        }catch(Throwable ex){Log.w("vovotool","mouseToTouch failed: "+ex.getClass().getSimpleName());return null;}
-    }
-
     public static boolean onTouch(Activity activity,MotionEvent event){
         CaptureController c=current;
         if(c==null||c.activity!=activity||c.stopped)return false;
@@ -262,7 +237,7 @@ public final class CaptureController {
     }
     public static boolean onMotion(MotionEvent event) {
         CaptureController c=current;
-        if(c==null || c.stopped || !c.enabled || !c.capture || c.view==null)return false;
+        if(c==null || c.stopped || !c.enabled || !c.capture || c.view==null || !c.view.hasPointerCapture())return false;
         int source=event.getSource();
         boolean pad=(source&0x100008)==0x100008;
         if(!pad && (source&0x20004)!=0x20004)return false;

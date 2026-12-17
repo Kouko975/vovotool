@@ -1,0 +1,619 @@
+{
+  "package": "com.miHoYo.Yuanshen",
+  "version": "7.3.0_49735282_49816948",
+  "arch": "arm64-v8a",
+  "buildId": "4747e8f0e2caf1134bc77e435e18a0580ca09b51",
+  "sha256": "a19fb0b988f98d2608ee9c15105e332e715a7bb01826129abd0183020ebeb577",
+  "slots": {
+    "singletonRoot": "0x15cce5e8",
+    "menuTapDownTypeSlot": "0x15ceecb8",
+    "menuTapClickTypeSlot": "0x15ceecc8"
+  },
+  "layout": {
+    "rootManager": "0x9110",
+    "rootInput": "0x8f30",
+    "rootConfig": "0xf18",
+    "rootSources": "0xeb8",
+    "rootKeyboard": "0x10c0",
+    "sourcesMouse": "0xc8",
+    "configPlatform": "0x88",
+    "inputBinding": "0xb8",
+    "bindingPlayer": "0x40",
+    "mouseSource": "0x150",
+    "keyboardSource": "0x100",
+    "keyboardMap": "0x108",
+    "disableKeyboard": "0x10",
+    "disableMouse": "0x11",
+    "controllerEnabled": "0xd5",
+    "device": "0x350",
+    "cursor": "0x324",
+    "inputMode": "0x164",
+    "inputButtons": "0x28",
+    "inputAxes": "0x30",
+    "managerStack": "0x190",
+    "stackItems": "0x18",
+    "stackCount": "0x20",
+    "pageComponent": "0xe0",
+    "pageActive": "0x1c8",
+    "pageLoaded": "0x1c0",
+    "inputTouch": "0x78",
+    "lookCacheX": "0x184",
+    "lookCacheY": "0x188",
+    "lookSourceX": "0x18c",
+    "lookSourceY": "0x190",
+    "lookSpeed": "0x140",
+    "rootCamera": "0x9200",
+    "cameraWorld": "0x48",
+    "worldCamera": "0x528",
+    "cameraBinding": "0x5a8",
+    "cameraState": "0xcf8",
+    "stateMode": "0x1a0",
+    "fadeComponentA": "0x20",
+    "fadeComponentB": "0x70",
+    "fadeOwnerA": "0x58",
+    "fadeOwnerB": "0x60",
+    "fadeOwner": "0x28",
+    "fadeFactor": "0x18c",
+    "rootDaily": "0xcf30",
+    "teamStep": "0x20",
+    "teamOwner": "0x10",
+    "teamElapsed": "0x610",
+    "teamDuration": "0x744",
+    "rootPlayer": "0x9390",
+    "switchTimer": "0x20c",
+    "regionState": "0xe8",
+    "regionDictionary": "0x10",
+    "regionEntries": "0x20",
+    "regionCount": "0x40",
+    "easyTouchRemote": "0x29",
+    "easyTouchFingers": "0xb8",
+    "stationaryTolerance": "0x30",
+    "gesturePriority": "0x2c",
+    "fingerDelta": "0x68",
+    "fingerIndex": "0x38",
+    "fingerPosition": "0x28",
+    "fingerPhase": "0x78",
+    "fingerGesture": "0x7c",
+    "touchResults": "0xf0",
+    "touchEventSystem": "0x100",
+    "inputModule": "0x20",
+    "resultCount": "0x18",
+    "uidText": "0xd8",
+    "screenSlot": "0x16295f58",
+    "vulkanSlot": "0x1628e510",
+    "fpsSlot": "0x15b69154",
+    "screenWidthGetter": "0xe0",
+    "screenHeightGetter": "0xe8",
+    "screenWidth": "0x6c",
+    "screenHeight": "0x70",
+    "layerDisabled": "0x18",
+    "layerOffscreen": "0xd1",
+    "layerCamera": "0x260",
+    "layerTarget": "0xb8",
+    "targetWidth": "0xe0",
+    "targetHeight": "0xe4",
+    "layerUpscale": "0x160",
+    "layerGain": "0x168",
+    "layerScale": "0x88",
+    "layerRatio": "0x8c",
+    "layerWidth": "0x94",
+    "layerHeight": "0x98",
+    "layerOutputWidth": "0xb0",
+    "layerOutputHeight": "0xb4",
+    "layerRefresh": "0x85",
+    "photoWidthGetter": "0x150",
+    "photoHeightGetter": "0x158",
+    "className": "0x78",
+    "arrayLength": "0x18",
+    "arrayData": "0x20",
+    "nativeObject": "0x10",
+    "stringLength": "0x10",
+    "stringData": "0x14",
+    "regionStride": "0x10",
+    "regionKey": "0x8",
+    "regionValue": "0xc"
+  },
+  "classes": {
+    "manager": "IPMOMCBHCEE",
+    "input": "OGFHCKBNINB",
+    "binding": "IAIBEHLKPBO",
+    "fade": "OOAOENNDLKH",
+    "entity": "ABNINHDJNFG",
+    "cameraManager": "IGCKGGHDHKB",
+    "world": "FHCMIBMLCDE",
+    "camera": "HHIKNMLNICD",
+    "fadeBinding": "GMAMEKJGNGF",
+    "switchData": "JEEJEJFBFMK",
+    "player": "EHHKFENGJFD",
+    "daily": "ANNKJBFJBDA",
+    "region": "LMNNHNPHDGN",
+    "teamIterator": "NNGLJMEGOKN",
+    "mainPage": "DBAMOOKHKNE",
+    "cameraState": "PEGECPHAPNC",
+    "normalMode": "FNGDMBOADBN"
+  },
+  "functions": [
+    {
+      "name": "tick",
+      "rva": 195441236,
+      "bytes": "fe0f1ef8f44f01a968100590f30300aa"
+    },
+    {
+      "name": "setDevice",
+      "rva": 195424380,
+      "bytes": "ff8301d1fe2300f9f44f05a988100590"
+    },
+    {
+      "name": "setController",
+      "rva": 164782288,
+      "bytes": "080040f903095da960001fd6fe0f1ef8"
+    },
+    {
+      "name": "selectMaps",
+      "rva": 243249368,
+      "bytes": "fe0f1ef8f44f01a988a503d0f403012a"
+    },
+    {
+      "name": "mouseUpdate",
+      "rva": 164943084,
+      "bytes": "fe57bea9f44f01a9f5fc0590e80300aa"
+    },
+    {
+      "name": "keyboardUpdate",
+      "rva": 164427564,
+      "bytes": "fe0f1ef8f44f01a9084040391f050071"
+    },
+    {
+      "name": "escapeRoutePredicate",
+      "rva": 244393940,
+      "bytes": "fe4fbfa9489b03d0e10300aa08c55d39"
+    },
+    {
+      "name": "escapeRouteCall",
+      "rva": 260752732,
+      "bytes": "9e98c19760150036e00313aa2b86ff97"
+    },
+    {
+      "name": "escapeHandler",
+      "rva": 260627988,
+      "bytes": "fe5fbda9f65701a9f44f02a9b43a0390"
+    },
+    {
+      "name": "uidTextSetter",
+      "rva": 263536080,
+      "bytes": "fe0f1ef8f44f01a9a10300b4291040b9"
+    },
+    {
+      "name": "textPopulateMesh",
+      "rva": 263538564,
+      "bytes": "ff4306d1e923126dfd9b00f9fe6f14a9"
+    },
+    {
+      "name": "objectName",
+      "rva": 79399668,
+      "bytes": "ffc302d1fe5f08a9f65709a9f44f0aa9"
+    },
+    {
+      "name": "stringFromUtf16",
+      "rva": 148149972,
+      "bytes": "fe5fbda9f65701a9f44f02a9749406d0"
+    },
+    {
+      "name": "switchInputMode",
+      "rva": 244347996,
+      "bytes": "ff8302d1e83300fdfe3700f9f85f07a9"
+    },
+    {
+      "name": "componentTransform",
+      "rva": 246545872,
+      "bytes": "fe0f1ef8f44f01a9201000b4080840f9"
+    },
+    {
+      "name": "componentGameObject",
+      "rva": 246546416,
+      "bytes": "43f2441442f24414c00000b4080840f9"
+    },
+    {
+      "name": "transformParent",
+      "rva": 149360812,
+      "bytes": "391af51665def416ff4302d1fe4f08a9"
+    },
+    {
+      "name": "objectSetActive",
+      "rva": 200291784,
+      "bytes": "bc573216c4573216b0573216c2573216"
+    },
+    {
+      "name": "objectActiveSelf",
+      "rva": 200291788,
+      "bytes": "c4573216b0573216c2573216ae573216"
+    },
+    {
+      "name": "openPageByName",
+      "rva": 293982080,
+      "bytes": "ffc307d1fd7b19a9fc6f1aa9fa671ba9"
+    },
+    {
+      "name": "dailyClaimCallback",
+      "rva": 252463308,
+      "bytes": "fe57bea9f44f01a9b37803f068ee7239"
+    },
+    {
+      "name": "dailyRewardTaken",
+      "rva": 252466084,
+      "bytes": "00f04539c0035fd6fe57bea9f44f01a9"
+    },
+    {
+      "name": "openExpedition",
+      "rva": 294027608,
+      "bytes": "fe0f1df8f65701a9f44f02a9553c0290"
+    }
+  ],
+  "graphics": [
+    {
+      "name": "graphicsFrameRate",
+      "rva": 79241176,
+      "bytes": "c87e0890005501b9c0035fd6fe0f1df8"
+    },
+    {
+      "name": "graphicsQualityFloat",
+      "rva": 184546320,
+      "bytes": "e80f1ffcfe0700f90840201e286605b0"
+    },
+    {
+      "name": "graphicsVulkanInitialize",
+      "rva": 91146240,
+      "bytes": "fd7bbaa9fc6f01a9fa6702a9f85f03a9"
+    },
+    {
+      "name": "graphicsVulkanResolverLoad",
+      "rva": 91146296,
+      "bytes": "155d08d0145d08f08170fdf021ec2491"
+    },
+    {
+      "name": "graphicsScreenWidth",
+      "rva": 72738096,
+      "bytes": "006c40b9c0035fd6016c00b9c0035fd6"
+    },
+    {
+      "name": "graphicsScreenHeight",
+      "rva": 72890852,
+      "bytes": "007040b9c0035fd6a8b508d0e403032a"
+    },
+    {
+      "name": "graphicsMainCamera",
+      "rva": 283820732,
+      "bytes": "efc5b61715ddb61717ddb617089e0290"
+    },
+    {
+      "name": "graphicsRebuildScene",
+      "rva": 151974648,
+      "bytes": "ff4303d1e923086dfe4b00f9f85f0aa9"
+    },
+    {
+      "name": "graphicsPostProcessUpdate",
+      "rva": 151978852,
+      "bytes": "ff8300d1fe4f01a9083041f9c80100b4"
+    },
+    {
+      "name": "graphicsPrepareScene",
+      "rva": 151984940,
+      "bytes": "fe67bca9f85f01a9f65702a9f44f03a9"
+    },
+    {
+      "name": "graphicsSetResolution",
+      "rva": 79303824,
+      "bytes": "a9b70890e803012ae103002a20ad47f9"
+    }
+  ],
+  "photo": [
+    {
+      "name": "photoRead",
+      "rva": 79389956,
+      "bytes": "ff4301d1fe5f02a9f65703a9f44f04a9"
+    },
+    {
+      "name": "photoResize",
+      "rva": 79389740,
+      "bytes": "ffc300d1fe5701a9f44f02a9f50300aa"
+    }
+  ],
+  "look": [
+    {
+      "name": "lookRefresh",
+      "rva": 244341688,
+      "bytes": "ffc300d1e80b00fdfe0f00f9f44f02a9"
+    },
+    {
+      "name": "lookHorizontal",
+      "rva": 244379948,
+      "bytes": "e80f1dfcfe5701a9f44f02a9689b03b0"
+    },
+    {
+      "name": "lookVertical",
+      "rva": 244392148,
+      "bytes": "e80f1dfcfe5701a9f44f02a9489b03d0"
+    },
+    {
+      "name": "lookSpeed",
+      "rva": 244336004,
+      "bytes": "e80f1efcfe4f01a9c89b039008995939"
+    },
+    {
+      "name": "lookAxisSetting",
+      "rva": 244342724,
+      "bytes": "e80f1dfcfe5701a9f44f02a9a89b03f0"
+    },
+    {
+      "name": "lookSourceLayout",
+      "rva": 244341884,
+      "bytes": "e00313aae1031f2ae2031f2a820600fd"
+    },
+    {
+      "name": "lookSpeedDefault",
+      "rva": 244358784,
+      "bytes": "0824a852200140fd684201b968120691"
+    }
+  ],
+  "touch": [
+    {
+      "name": "touchRotate",
+      "rva": 264082656,
+      "bytes": "680403d0e10300aa08e162391f050071"
+    }
+  ],
+  "mapMouse": [
+    {
+      "name": "mapUpdateTouches",
+      "rva": 142514724,
+      "bytes": "ffc303d1ef3b056ded33066deb2b076d"
+    },
+    {
+      "name": "mapMouseHeld",
+      "rva": 79317884,
+      "bytes": "1f1800716801005428b6089008d146f9"
+    },
+    {
+      "name": "mapMouseDown",
+      "rva": 79317948,
+      "bytes": "1f1800710801005428b6089008d146f9"
+    },
+    {
+      "name": "mapMouseUp",
+      "rva": 79318000,
+      "bytes": "1f1800710801005428b6089008d146f9"
+    }
+  ],
+  "menuMouse": [
+    {
+      "name": "menuMouseOwnsCursor",
+      "rva": 195884352,
+      "bytes": "08f441b91fa10f71e0179f1ac0035fd6"
+    },
+    {
+      "name": "menuMousePosition",
+      "rva": 283843488,
+      "bytes": "a89d02f002e4002f08d146f900055a2d"
+    },
+    {
+      "name": "menuMouseTouchStart",
+      "rva": 142522332,
+      "bytes": "fe57bea9f44f01a9096c40f9290700b4"
+    },
+    {
+      "name": "menuMouseOneFinger",
+      "rva": 142519620,
+      "bytes": "ff4301d1fe6701a9f85f02a9f65703a9"
+    },
+    {
+      "name": "menuMouseTolerance",
+      "rva": 142523676,
+      "bytes": "ff8300d1fe4f01a9e10100b4201440fd"
+    }
+  ],
+  "menuTap": [
+    {
+      "name": "menuTapPickUi",
+      "rva": 142532940,
+      "bytes": "fe4fbfa9f30300aa1ff5ff9780000036"
+    },
+    {
+      "name": "menuTapFindComponent",
+      "rva": 200290860,
+      "bytes": "800000b4000840f9400000b403c87516"
+    },
+    {
+      "name": "menuTapTransform",
+      "rva": 200291260,
+      "bytes": "fe0f1ef8f44f01a9000e00b4080840f9"
+    },
+    {
+      "name": "menuTapDownLoad",
+      "rva": 169981072,
+      "bytes": "8ad605f0f40300aa415d46f909814179"
+    },
+    {
+      "name": "menuTapClickLoad",
+      "rva": 169981432,
+      "bytes": "8ad605f0f40300aa416546f909814179"
+    },
+    {
+      "name": "menuTapClickSlotLoad",
+      "rva": 169981440,
+      "bytes": "416546f909814179290100b40a4940f9"
+    },
+    {
+      "name": "menuTapEventModuleLayout",
+      "rva": 284412352,
+      "bytes": "001040f9c0035fd6001440f9c0035fd6"
+    },
+    {
+      "name": "menuTapRaycastCacheLayout",
+      "rva": 142521916,
+      "bytes": "627a40f9e10314aa9e95d195687a40f9"
+    }
+  ],
+  "teamLoading": [
+    {
+      "name": "teamLoadingMoveNext",
+      "rva": 261051180,
+      "bytes": "e80f1dfcfe5701a9f44f02a974370390"
+    },
+    {
+      "name": "teamLoadingLayout",
+      "rva": 261051384,
+      "bytes": "881246bd804647bd0021201ee5010054"
+    },
+    {
+      "name": "teamLoadingReady",
+      "rva": 195823464,
+      "bytes": "28c841b9a800003528c041b91f0d0071"
+    }
+  ],
+  "avatarFade": [
+    {
+      "name": "avatarFadeSetter",
+      "rva": 205825072,
+      "bytes": "c8c304f0e10300aa08b960391f050071"
+    },
+    {
+      "name": "avatarFadeLayout",
+      "rva": 205825092,
+      "bytes": "e00301aa208c01bd48ffff1728c40490"
+    },
+    {
+      "name": "avatarFadeBinding",
+      "rva": 199015404,
+      "bytes": "08d442f9080100b41404409189025f39"
+    },
+    {
+      "name": "avatarFadeCamera",
+      "rva": 199055608,
+      "bytes": "ff0301d1fe0b00f9f65702a9f44f03a9"
+    },
+    {
+      "name": "avatarFadeInline",
+      "rva": 199055760,
+      "bytes": "208c01bdf6d1199468d642f9680a00b4"
+    },
+    {
+      "name": "avatarFadeRecalculate",
+      "rva": 205824364,
+      "bytes": "ffc300d1fe5701a9f44f02a9c8c304f0"
+    },
+    {
+      "name": "avatarFadeCombine",
+      "rva": 205824392,
+      "bytes": "008841bd018c41bd080046390020211e"
+    }
+  ],
+  "avatarSwitch": [
+    {
+      "name": "avatarSwitchCheck",
+      "rva": 271217528,
+      "bytes": "ff8303d1ea3300fde923076dfd7b08a9"
+    },
+    {
+      "name": "avatarSwitchFlag",
+      "rva": 271218400,
+      "bytes": "c009003639d102f028f742f9b8090036"
+    },
+    {
+      "name": "avatarSwitchCooldown",
+      "rva": 271218720,
+      "bytes": "09729252186969f8fb798496181200b4"
+    },
+    {
+      "name": "avatarSwitchMessage",
+      "rva": 204080284,
+      "bytes": "fe0f1ef8f44f01a9d3ea04d068567c39"
+    },
+    {
+      "name": "avatarSwitchRequest",
+      "rva": 267830256,
+      "bytes": "ff8302d1fd7b04a9fc6f05a9fa6706a9"
+    },
+    {
+      "name": "avatarSwitchRate",
+      "rva": 267830816,
+      "bytes": "810e42bd0040621e0038211e01d940bd"
+    },
+    {
+      "name": "avatarSwitchReady",
+      "rva": 267900104,
+      "bytes": "ffc300d1fe0b00f9f44f02a928e702d0"
+    },
+    {
+      "name": "avatarSwitchReadyLayout",
+      "rva": 267900224,
+      "bytes": "610e42bdf44f42a90040621e0038211e"
+    },
+    {
+      "name": "switchTraceUi",
+      "rva": 195414780,
+      "bytes": "ffc300d1fe7f01a9f44f02a9881005f0"
+    },
+    {
+      "name": "switchTraceData",
+      "rva": 268317532,
+      "bytes": "ffc301d1fd7b01a9fc6f02a9fa6703a9"
+    },
+    {
+      "name": "switchTraceCurrent",
+      "rva": 265429256,
+      "bytes": "fe0f1ff8e8fa02d0e10300aa08017539"
+    },
+    {
+      "name": "switchTraceTarget",
+      "rva": 265435520,
+      "bytes": "fe0f1ff8e8fa02b0088972391f050071"
+    },
+    {
+      "name": "switchTraceSend",
+      "rva": 137792784,
+      "bytes": "ea0f1bfce923016dfe5f02a9f65703a9"
+    },
+    {
+      "name": "switchTraceToast",
+      "rva": 260127460,
+      "bytes": "fe57bea9f44f01a928240390f30300aa"
+    },
+    {
+      "name": "switchTraceWarning",
+      "rva": 260213728,
+      "bytes": "fe0f1ff8892303902a2503d0e803022a"
+    },
+    {
+      "name": "switchTraceInfo",
+      "rva": 260208804,
+      "bytes": "fe0f1ff8882303b0292503f0e40303aa"
+    },
+    {
+      "name": "switchTraceInput",
+      "rva": 267919204,
+      "bytes": "ff0301d1fe5f01a9f65702a9f44f03a9"
+    },
+    {
+      "name": "switchTraceResponse",
+      "rva": 267765512,
+      "bytes": "fe57bea9f44f01a928e802f0e20301aa"
+    },
+    {
+      "name": "switchTraceCooldown",
+      "rva": 267803488,
+      "bytes": "e923bd6dfe5701a9f44f02a9e8e702d0"
+    }
+  ],
+  "regionUnlock": [
+    {
+      "name": "regionUnlockSetLocal",
+      "rva": 267716460,
+      "bytes": "ff4302d1fe2b00f9f85f06a9f65707a9"
+    },
+    {
+      "name": "regionUnlockCacheSetter",
+      "rva": 262575532,
+      "bytes": "fe0f1df8f65701a9f44f02a9280e03f0"
+    }
+  ]
+}
