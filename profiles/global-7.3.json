@@ -122,7 +122,10 @@
     "labelString": "0xd8",
     "buttonInteractable": "0xb0",
     "buttonGroupAllowed": "0xc0",
-    "buttonClick": "0xd8"
+    "buttonClick": "0xd8",
+    "transmitEventId": "0x20",
+    "transmitMode": "0x70",
+    "transmitCloseDelay": "0xa0"
   },
   "classes": {
     "manager": "IPMOMCBHCEE",
@@ -141,7 +144,9 @@
     "teamIterator": "NNGLJMEGOKN",
     "mainPage": "DBAMOOKHKNE",
     "cameraState": "PEGECPHAPNC",
-    "normalMode": "FNGDMBOADBN"
+    "normalMode": "FNGDMBOADBN",
+    "transmitHandler": "JBPPFDEEFCJ",
+    "transmitEvent": "KMPJOPKPKMC"
   },
   "functions": [
     {
@@ -647,6 +652,53 @@
       "name": "pickupPress",
       "rva": 322103608,
       "bytes": "fe57bea9f44f01a9f30300aa3eb72497"
+    }
+  ],
+  "teleport": [
+    {
+      "name": "transmitOnEvent",
+      "rva": 311069924,
+      "bytes": "fe0f1ef8f44f01a9e89e01b0f30300aa"
+    },
+    {
+      "name": "transmitCheckId",
+      "rva": 311069976,
+      "bytes": "282040b91f8101718105005428a701d0"
+    },
+    {
+      "name": "transmitLoadMode",
+      "rva": 311070008,
+      "bytes": "287040b929884139ff3300391f1d0071"
+    },
+    {
+      "name": "transmitDirectBranch",
+      "rva": 311063060,
+      "bytes": "df0e007180050054df0a0071c1070054"
+    },
+    {
+      "name": "transmitBlackScreen",
+      "rva": 164777232,
+      "bytes": "ff4302d1ea1300fde9a3026dfe1f00f9"
+    },
+    {
+      "name": "transmitFadeTimes",
+      "rva": 164775788,
+      "bytes": "00102c1e01102e1ee00314aa02102c1e"
+    },
+    {
+      "name": "transmitFadeCall",
+      "rva": 164775820,
+      "bytes": "6101009420008052ff830691f44f46a9"
+    },
+    {
+      "name": "transmitByServer",
+      "rva": 164770340,
+      "bytes": "ed33b76deb2b016de923026dfd7b03a9"
+    },
+    {
+      "name": "transmitLoadDelay",
+      "rva": 164770692,
+      "bytes": "60a240bd6a924239694e40f976f25029"
     }
   ]
 }

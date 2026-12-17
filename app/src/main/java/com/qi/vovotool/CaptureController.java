@@ -96,6 +96,7 @@ public final class CaptureController {
             report.putIntArray("touchLookState",NativeBridge.touchLookState());
             report.putIntArray("mapMouseState",NativeBridge.mapMouseState());
             report.putIntArray("teamLoadingState",NativeBridge.teamLoadingState());
+            report.putIntArray("teleportState",NativeBridge.teleportState());
             report.putIntArray("avatarFadeState",NativeBridge.avatarFadeState());
             report.putIntArray("pickupState",NativeBridge.pickupState());
             report.putIntArray("avatarSwitchState",NativeBridge.avatarSwitchState());

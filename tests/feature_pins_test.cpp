@@ -29,6 +29,17 @@ void exercise(const profile::Profile& config){
     seed(profile::active->corePins);seed(profile::active->craftPins);seed(profile::active->expeditionPins);seed(profile::active->dailyPins);
     seed(profile::active->mapMousePins);seed(profile::active->menuMousePins);seed(profile::active->menuTapPins);seed(profile::active->uidPins);
     seed(config.pickupPins);
+    seed(config.teleportPins);
+    simulate(0);
+    assert(teleport::status==1&&tickInstalled);
+    for(const auto& pin:config.teleportPins){
+        simulate(pin.rva);
+        assert(teleport::status==-1&&tickInstalled&&pickupStatus==1);
+    }
+    for(P rva:{config.transmitOnEvent,config.transmitBlackScreen,config.transmitByServer}){
+        simulate(0,rva);
+        assert(teleport::status==-2&&tickInstalled&&pickupStatus==1);
+    }
     simulate(0);
     assert(pickupStatus==1);
     simulate(config.pickupPress);

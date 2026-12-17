@@ -84,6 +84,7 @@ bool classIs(P object,const char* name){
 #include "touch_look.hpp"
 #include "map_mouse.hpp"
 #include "team_loading.hpp"
+#include "teleport_animation.hpp"
 #include "avatar_fade.hpp"
 #include "avatar_switch.hpp"
 #include "region_unlock.hpp"
@@ -274,6 +275,7 @@ void install(P address){
     installMapMouse(address);
     installAvatarFade(address);
     installTeamLoading(address);
+    teleport::installHooks(address);
     installAvatarSwitch(address);
     installRegionUnlock(address);
     if(corePins&&coreHooks&&hookFunction((void*)(address+profile::active->tick),(void*)tickHook,(void**)&originalTick)==0){
@@ -416,6 +418,16 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_qi_vovotool_NativeBridge_key(JNIE
 }
 extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_configureUid(JNIEnv*,jclass,jboolean hide){uidRequested=hide;}
 extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_configureTeamLoading(JNIEnv*,jclass,jboolean active){teamLoadingEnabled=active;}
+extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_configureTeleport(JNIEnv*,jclass,jboolean active){
+    teleport::requested=active;
+}
+extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_teleportState(JNIEnv* env,jclass){
+    jint values[]={teleport::status.load(),teleport::requested?1:0,teleport::animations.load(),
+                   teleport::fades.load(),teleport::delays.load()};
+    jintArray result=env->NewIntArray(5);
+    if(result)env->SetIntArrayRegion(result,0,5,values);
+    return result;
+}
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_teamLoadingState(JNIEnv* env,jclass){
     jint values[]={teamLoadingStatus.load(),teamLoadingEnabled?1:0,static_cast<jint>(teamLoadingCalls.load()),
         static_cast<jint>(teamLoadingSkipped.load()),static_cast<jint>(teamLoadingWaiting.load()),teamLoadingDuration.load(),teamLoadingElapsed.load()};

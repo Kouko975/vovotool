@@ -20,6 +20,7 @@ final class GameConfiguration {
         NativeBridge.configureAvatarSwitch(flag(c,"no_avatar_switch_cd"));
         NativeBridge.configureAvatarFade(flag(c,"disable_character_fade"));
         NativeBridge.configureTeamLoading(flag(c,"skip_team_loading"));
+        NativeBridge.configureTeleport(flag(c,"skip_teleport_animation"));
         NativeBridge.configureUid(flag(c,"hide_uid"));
         NativeBridge.configureFocusGuard(flag(c,"focus_guard"));
         NativeBridge.configureCraft(flag(c,"portable_craft"));
