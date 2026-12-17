@@ -8,20 +8,20 @@ bool(*mapMouseHeld)(int)=nullptr;
 bool(*mapMouseDown)(int)=nullptr;
 bool(*mapMouseUp)(int)=nullptr;
 void forwardMouseSample(void* self,void* method){
-    const auto remote=read<uint8_t>((P)self+0x29);
+    const auto remote=read<uint8_t>((P)self+offsets().easyTouchRemote);
     // enableRemote would otherwise force the real-touch branch again.
-    write<uint8_t>((P)self+0x29,0);
+    write<uint8_t>((P)self+offsets().easyTouchRemote,0);
     originalMapTouches(self,false,1,method);
-    write<uint8_t>((P)self+0x29,remote);
+    write<uint8_t>((P)self+offsets().easyTouchRemote,remote);
 }
 #include "menu_mouse_drag.hpp"
 void mapTouchesHook(void* self,bool realTouch,int count,void* method){
     P page=0;
     bool map=false;
     if(mapMouseStatus==1&&enabled&&applied&&windowFocused&&realTouch&&!captured&&cursor==1000&&
-       read<int>(input+0x164)==2&&read<P>(input+0x78)==(P)self&&classIs((P)self,"EasyTouch")){
+       read<int>(input+offsets().inputMode)==2&&read<P>(input+offsets().inputTouch)==(P)self&&classIs((P)self,"EasyTouch")){
         const P top=topUiContext();
-        const P component=top?read<P>(top+0xe0):0;
+        const P component=top?read<P>(top+offsets().pageComponent):0;
         if(component&&!classIs(component,"MonoInLevelMainPage")){
             // The known map page can also forward taps without the drag-only pins.
             map=classIs(component,"MonoInLevelMapPage");
@@ -45,12 +45,12 @@ void mapTouchesHook(void* self,bool realTouch,int count,void* method){
     originalMapTouches(self,realTouch,count,method);
 }
 void installMapMouse(P address){
-    for(const auto& pin:profile::mapMousePins){unsigned char bytes[16]{};
+    for(const auto& pin:profile::active->mapMousePins){unsigned char bytes[16]{};
         if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)){mapMouseStatus=-1;return;}}
-    mapMouseHeld=(decltype(mapMouseHeld))(address+profile::mapMouseHeld);
-    mapMouseDown=(decltype(mapMouseDown))(address+profile::mapMouseDown);
-    mapMouseUp=(decltype(mapMouseUp))(address+profile::mapMouseUp);
-    if(hookFunction((void*)(address+profile::mapUpdateTouches),(void*)mapTouchesHook,(void**)&originalMapTouches)){
+    mapMouseHeld=(decltype(mapMouseHeld))(address+profile::active->mapMouseHeld);
+    mapMouseDown=(decltype(mapMouseDown))(address+profile::active->mapMouseDown);
+    mapMouseUp=(decltype(mapMouseUp))(address+profile::active->mapMouseUp);
+    if(hookFunction((void*)(address+profile::active->mapUpdateTouches),(void*)mapTouchesHook,(void**)&originalMapTouches)){
         mapMouseStatus=-2;return;
     }
     installMenuMouseDrag(address);

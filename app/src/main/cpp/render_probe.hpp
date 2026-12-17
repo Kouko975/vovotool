@@ -120,7 +120,8 @@ VkResult createPipelines(VkDevice device,VkPipelineCache cache,uint32_t n,const 
         if(p.pColorBlendState&&p.pColorBlendState->pAttachments&&p.pColorBlendState->attachmentCount)for(uint32_t j=0;j<p.pColorBlendState->attachmentCount;j++)v.blend|=p.pColorBlendState->pAttachments[j].blendEnable;
         if(p.pDynamicState)for(uint32_t j=0;j<p.pDynamicState->dynamicStateCount;j++){auto d=p.pDynamicState->pDynamicStates[j];v.dynamicViewport|=d==VK_DYNAMIC_STATE_VIEWPORT||d==VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT;v.dynamicScissor|=d==VK_DYNAMIC_STATE_SCISSOR||d==VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT;}
         if(p.pViewportState){if(!v.dynamicViewport&&p.pViewportState->viewportCount&&p.pViewportState->pViewports)v.vp=p.pViewportState->pViewports[0];if(!v.dynamicScissor&&p.pViewportState->scissorCount&&p.pViewportState->pScissors)v.sc=p.pViewportState->pScissors[0];}put(pipelines,id(out[i]),v);
-    }return r;
+    }
+    return r;
 }
 void destroyPipeline(VkDevice d,VkPipeline p,const VkAllocationCallbacks* a){realDestroyPipeline(d,p,a);std::lock_guard<std::mutex> lock(mutex);if(!recording)pipelines.erase(id(p));}
 bool sampled(VkDescriptorType t){return t==VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER||t==VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE||t==VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT;}

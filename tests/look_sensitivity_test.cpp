@@ -12,7 +12,7 @@ template<class T>T read(P p,T fallback={}){if(p+sizeof(T)>sizeof(memory))return 
 template<class T>void write(P p,T v){assert(p+sizeof(T)<=sizeof(memory));std::memcpy(memory+p,&v,sizeof(v));}
 bool readMemory(P p,void* out,size_t n){if(p+n>sizeof(memory))return false;std::memcpy(out,memory+p,n);return true;}
 bool classIs(P p,const char* n){return p==input&&std::strcmp(n,"OGFHCKBNINB")==0;}
-namespace profile {struct Pin {P rva;unsigned char bytes[16];};constexpr Pin lookPins[]={{0,{}}};constexpr P lookAxisSetting=0,lookRefresh=0,lookHorizontal=0,lookVertical=0,lookSpeed=0;}
+#include "profile.hpp"
 int(*hookFunction)(void*,void*,void**)=nullptr;
 #include "look_sensitivity.hpp"
 float settings[2]={.5f,.75f};int refreshes=0;bool saved=false;

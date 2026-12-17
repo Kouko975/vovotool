@@ -33,9 +33,14 @@ public final class RootProxyService extends Service {
     private static long nextStartAttempt;
     private volatile long nextHelperAttempt;
 
+    // The service is shared. ConfigProvider sends its endpoint only to opted-in games.
+    private static boolean needed(Context context){
+        return Settings.preferencesFor(context,Settings.GAME).getBoolean(Settings.TOUCHPAD_COMPAT,false)
+            || Settings.preferencesFor(context,Settings.GAME_OS).getBoolean(Settings.TOUCHPAD_COMPAT,false);
+    }
     // Called when the game reads configuration, and immediately when its saved switch changes.
     static synchronized void reconcile(Context context){
-        if(!Settings.preferences(context).getBoolean(Settings.TOUCHPAD_COMPAT,false)){
+        if(!needed(context)){
             nextStartAttempt=0;
             if(instance!=null)context.stopService(new Intent(context,RootProxyService.class));
             return;
@@ -59,11 +64,11 @@ public final class RootProxyService extends Service {
         startForeground(10,notification);
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
-        if(!Settings.preferences(this).getBoolean(Settings.TOUCHPAD_COMPAT,false)){stopSelf();return START_NOT_STICKY;}
+        if(!needed(this)){stopSelf();return START_NOT_STICKY;}
         ensureHelper();return START_NOT_STICKY;
     }
     void ensureHelper(){
-        if(stopped||!Settings.preferences(this).getBoolean(Settings.TOUCHPAD_COMPAT,false)||port!=0||SystemClock.elapsedRealtime()<nextHelperAttempt||!starting.compareAndSet(false,true))return;
+        if(stopped||!needed(this)||port!=0||SystemClock.elapsedRealtime()<nextHelperAttempt||!starting.compareAndSet(false,true))return;
         nextHelperAttempt=SystemClock.elapsedRealtime()+15000;
         worker.execute(()->{
             if(stopped){starting.set(false);return;}

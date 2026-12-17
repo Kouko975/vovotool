@@ -32,15 +32,7 @@ bool classIs(P p,const char* n){
 }
 int64_t nowMs(){return 100;}
 P topUiContext(){return topPage;}
-namespace profile {
-struct Pin {P rva;unsigned char bytes[16];};
-constexpr Pin mapMousePins[]={{0,{}}},menuMousePins[]={{0x3c,{1}}};
-constexpr P mapUpdateTouches=0,mapMouseHeld=0,mapMouseDown=0,mapMouseUp=0;
-constexpr P menuMouseOwnsCursor=0,menuMousePosition=0,menuMouseTouchStart=0;
-constexpr Pin menuTapPins[]={{0x50,{1}}};
-constexpr P menuTapPickUi=0,menuTapFindComponent=0,menuTapTransform=0,transformParent=0,componentGameObject=0;
-constexpr P menuTapDownTypeSlot=downTypeSlot,menuTapClickTypeSlot=clickTypeSlot;
-}
+#include "profile.hpp"
 int(*hookFunction)(void*,void*,void**)=nullptr;
 #include "map_mouse.hpp"
 constexpr int phaseEnded=3;
@@ -75,11 +67,11 @@ void setUpTapProbe(){
 }
 void nativeFingerStart(void* self,int index,void*){
     assert((P)self==0x400&&index==0&&read<P>(firstSlot)==mouseFinger);
-    assert(read<int>(mouseFinger+fingerPhase)==phaseBegan);
-    assert(read<MenuMousePoint>(mouseFinger+fingerDelta).x==0);
-    assert(read<MenuMousePoint>(mouseFinger+fingerDelta).y==0);
-    nativeStart=read<MenuMousePoint>(mouseFinger+fingerPosition);startCalls++;
-    write<int>(mouseFinger+fingerGesture,8); // native touch-start state, before OneFinger
+    assert(read<int>(mouseFinger+offsets().fingerPhase)==phaseBegan);
+    assert(read<MenuMousePoint>(mouseFinger+offsets().fingerDelta).x==0);
+    assert(read<MenuMousePoint>(mouseFinger+offsets().fingerDelta).y==0);
+    nativeStart=read<MenuMousePoint>(mouseFinger+offsets().fingerPosition);startCalls++;
+    write<int>(mouseFinger+offsets().fingerGesture,8); // native touch-start state, before OneFinger
     if(switchOnStart)topPage=activityPage;
 }
 void original(void* self,bool real,int count,void*){
@@ -87,15 +79,15 @@ void original(void* self,bool real,int count,void*){
     previousFinger=read<P>(firstSlot);
     if(real){write<P>(firstSlot,count>0?touchFinger:0);return;}
     write<P>(firstSlot,mouseFinger);
-    write<int>(mouseFinger+fingerIndex,0);
-    write<int>(mouseFinger+fingerPhase,up&&!held?phaseEnded:down?phaseBegan:phaseMoved);
-    write<MenuMousePoint>(mouseFinger+fingerPosition,staleMouseSample?MenuMousePoint{30,40}:MenuMousePoint{pointer.x,pointer.y});
+    write<int>(mouseFinger+offsets().fingerIndex,0);
+    write<int>(mouseFinger+offsets().fingerPhase,up&&!held?phaseEnded:down?phaseBegan:phaseMoved);
+    write<MenuMousePoint>(mouseFinger+offsets().fingerPosition,staleMouseSample?MenuMousePoint{30,40}:MenuMousePoint{pointer.x,pointer.y});
 }
 void run(int count=0){
     mapTouchesHook((void*)0x400,true,count,nullptr);
     assert(read<uint8_t>(0x429)==1);
     if(!lastReal&&read<P>(firstSlot)==mouseFinger){
-        const int phase=read<int>(mouseFinger+fingerPhase);
+        const int phase=read<int>(mouseFinger+offsets().fingerPhase);
         if(phase==phaseEnded||phase==phaseCanceled)write<P>(firstSlot,0); // native OneFinger consumes the release
     }
 }
@@ -105,20 +97,26 @@ void press(float x,float y){pointer={x,y,0};down=held=true;up=false;}
 void move(float x,float y){pointer={x,y,0};held=true;down=up=false;}
 void release(){down=held=false;up=true;}
 void beginDrag(){press(30,40);expectNative();move(38,46);expectConverted();}
-int main(){
+int main(int argc,char** argv){
+    auto mock=argc>1&&!std::strcmp(argv[1],"global")?profile::global:profile::cn;
+    mock.menuTapDownTypeSlot=downTypeSlot;
+    mock.menuTapClickTypeSlot=clickTypeSlot;
+    mock.menuMousePins[0]={0x3c,{1}};
+    mock.menuTapPins[0]={0x50,{1}};
+    profile::active=&mock;
     for(P page:{mapPage,characterPage,anotherCharacterPage,previewPage,activityPage,mainPage,inheritedCursorPage,codexPage})
-        write<P>(page+0xe0,page);
-    write<P>(input+0x78,0x400);write<int>(input+0x164,2);write<uint8_t>(0x429,1);
+        write<P>(page+offsets().pageComponent,page);
+    write<P>(input+offsets().inputTouch,0x400);write<int>(input+offsets().inputMode,2);write<uint8_t>(0x429,1);
     originalMapTouches=original;mapMouseHeld=heldFn;mapMouseDown=downFn;mapMouseUp=upFn;mapMouseStatus=1;
-    write<P>(0x400+easyTouchFingers,fingerArray);write<int>(fingerArray+0x18,100);
-    write<float>(0x400+stationaryTolerance,5);
+    write<P>(0x400+offsets().easyTouchFingers,fingerArray);write<int>(fingerArray+0x18,100);
+    write<float>(0x400+offsets().stationaryTolerance,5);
     installMenuMouseDrag(0);assert(!menuDragReady); // the optional group does not match the stub image
     installMenuMouseTap(0);assert(!menuTapProbe.pickUi); // a mismatch does not affect map or drag-only menus
     move(30,40);expectNative(); // held before opening the map
-    press(30,40);expectConverted();assert(read<int>(mouseFinger+fingerPhase)==phaseBegan);
-    release();expectConverted();assert(read<int>(mouseFinger+fingerPhase)==phaseEnded); // blank-area click
+    press(30,40);expectConverted();assert(read<int>(mouseFinger+offsets().fingerPhase)==phaseBegan);
+    release();expectConverted();assert(read<int>(mouseFinger+offsets().fingerPhase)==phaseEnded); // blank-area click
     press(30,40);expectConverted();move(38,46);expectConverted();
-    release();expectConverted();assert(read<int>(mouseFinger+fingerPhase)==phaseEnded); // map drag
+    release();expectConverted();assert(read<int>(mouseFinger+offsets().fingerPhase)==phaseEnded); // map drag
     move(60,40);expectNative();
     topPage=characterPage;press(30,40);expectNative();move(60,70);expectNative();
     assert(startCalls==0); // only map taps/drags can work without the extra pins
@@ -134,12 +132,12 @@ int main(){
         assert(startCalls==before); // normal click and jitter at the native threshold
         beginDrag();
         assert(startCalls==before+1&&nativeStart.x==30&&nativeStart.y==40);
-        assert(read<MenuMousePoint>(mouseFinger+fingerPosition).x==38&&read<MenuMousePoint>(mouseFinger+fingerPosition).y==46);
-        assert(read<MenuMousePoint>(mouseFinger+fingerDelta).x==8&&read<MenuMousePoint>(mouseFinger+fingerDelta).y==6);
-        assert(read<int>(mouseFinger+fingerPhase)==phaseMoved);
-        write<int>(mouseFinger+fingerGesture,gestureSwipe);
+        assert(read<MenuMousePoint>(mouseFinger+offsets().fingerPosition).x==38&&read<MenuMousePoint>(mouseFinger+offsets().fingerPosition).y==46);
+        assert(read<MenuMousePoint>(mouseFinger+offsets().fingerDelta).x==8&&read<MenuMousePoint>(mouseFinger+offsets().fingerDelta).y==6);
+        assert(read<int>(mouseFinger+offsets().fingerPhase)==phaseMoved);
+        write<int>(mouseFinger+offsets().fingerGesture,gestureSwipe);
         move(32,40);expectConverted();assert(startCalls==before+1); // returning to origin remains a drag
-        release();expectConverted();assert(read<int>(mouseFinger+fingerPhase)==phaseEnded);
+        release();expectConverted();assert(read<int>(mouseFinger+offsets().fingerPhase)==phaseEnded);
         move(70,70);expectNative(); // no restart without a new press
     }
     assert(mapMouseFrames==mapFrames&&mapMouseConverted==mapConverted);
@@ -155,13 +153,13 @@ int main(){
     enabled=false;expectNative();enabled=true;
     applied=false;expectNative();applied=true;
     windowFocused=false;expectNative();windowFocused=true;
-    write<int>(input+0x164,0);expectNative();write<int>(input+0x164,2);
-    write<P>(input+0x78,0);expectNative();write<P>(input+0x78,0x400);
+    write<int>(input+offsets().inputMode,0);expectNative();write<int>(input+offsets().inputMode,2);
+    write<P>(input+offsets().inputTouch,0);expectNative();write<P>(input+offsets().inputTouch,0x400);
     mapMouseStatus=-1;expectNative();mapMouseStatus=1;
     move(60,70);expectNative();
 
     topPage=activityPage;beginDrag();release();expectConverted();
-    assert(read<int>(mouseFinger+fingerPhase)==phaseCanceled); // no accidental tap if game didn't classify the drag
+    assert(read<int>(mouseFinger+offsets().fingerPhase)==phaseCanceled); // no accidental tap if game didn't classify the drag
     topPage=previewPage;beginDrag();expectNative(1);
     assert(previousFinger==0&&read<P>(firstSlot)==touchFinger); // native touch never inherits the simulated finger
     move(60,70);expectNative();
@@ -180,17 +178,17 @@ int main(){
     assert(startCalls==starts);
 
     setUpTapProbe();topPage=codexPage;
-    press(30,40);expectConverted();assert(read<int>(mouseFinger+fingerPhase)==phaseBegan);
+    press(30,40);expectConverted();assert(read<int>(mouseFinger+offsets().fingerPhase)==phaseBegan);
     const int initialPicks=pickCalls;
     move(30,40);expectConverted();release();expectConverted();
-    assert(read<int>(mouseFinger+fingerPhase)==phaseEnded&&pickCalls==initialPicks); // choose once for the press
+    assert(read<int>(mouseFinger+offsets().fingerPhase)==phaseEnded&&pickCalls==initialPicks); // choose once for the press
     uiHit=uiChild;uiCount=1;
     press(30,40);expectConverted();release();expectConverted(); // inert UI can sit over an EasyTouch target
-    assert(read<int>(mouseFinger+fingerPhase)==phaseEnded);
+    assert(read<int>(mouseFinger+offsets().fingerPhase)==phaseEnded);
     clickReceiver=uiParent;
     press(30,40);expectNative();release();expectNative(); // the clickable ancestor owns the native click
-    beginDrag();write<int>(mouseFinger+fingerGesture,gestureDrag);release();expectConverted();
-    assert(read<int>(mouseFinger+fingerPhase)==phaseEnded); // its drag fallback is unchanged
+    beginDrag();write<int>(mouseFinger+offsets().fingerGesture,gestureDrag);release();expectConverted();
+    assert(read<int>(mouseFinger+offsets().fingerPhase)==phaseEnded); // its drag fallback is unchanged
     clickReceiver=0;downReceiver=uiChild;
     press(30,40);expectNative();release();expectNative();downReceiver=0;
     write<P>(downTypeSlot,0);press(30,40);expectNative();release();expectNative();write<P>(downTypeSlot,downType);

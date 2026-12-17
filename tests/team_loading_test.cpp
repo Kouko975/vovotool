@@ -13,7 +13,7 @@ template<class T>void write(P p,T v){assert(p+sizeof(T)<=sizeof(memory));std::me
 bool readMemory(P p,void* v,size_t n){if(p+n>sizeof(memory))return false;std::memcpy(v,memory+p,n);return true;}
 bool classIs(P p,const char* n){return (p==0x100&&validIterator&&!std::strcmp(n,"NNGLJMEGOKN"))||(p==0x800&&validOwner&&!std::strcmp(n,"DBAMOOKHKNE"));}
 P topUiContext(){return top;}bool contextPageIs(P,const char16_t*){return mainPage;}
-namespace profile {struct Pin{P rva;unsigned char bytes[16];};constexpr Pin teamLoadingPins[]={{0,{}}};constexpr P teamLoadingMoveNext=0;}
+#include "profile.hpp"
 int(*hookFunction)(void*,void*,void**)=nullptr;
 #include "team_loading.hpp"
 float observed=0;int calls=0;void* expectedMethod=(void*)0x1234;

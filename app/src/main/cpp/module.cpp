@@ -2,6 +2,7 @@
 #include "profile.hpp"
 #include "protocol.hpp"
 #include <jni.h>
+#include <cstdio>
 #include <android/log.h>
 #include <arpa/inet.h>
 #include <link.h>
@@ -65,11 +66,8 @@ template<class T>void write(P p,T value){std::memcpy(reinterpret_cast<void*>(cle
 bool classIs(P object,const char* name){
     P klass=read<P>(object);char actual[80]{};
     const size_t length=std::strlen(name)+1;
-    for(P field:{static_cast<P>(0x78),static_cast<P>(0x50)}){
-        P text=read<P>(klass+field);
-        if(length<sizeof(actual)&&readMemory(text,actual,length)&&std::memcmp(actual,name,length)==0)return true;
-    }
-    return false;
+    const P text=read<P>(klass+offsets().className);
+    return length<sizeof(actual)&&readMemory(text,actual,length)&&std::memcmp(actual,name,length)==0;
 }
 #include "feature_pins.hpp"
 #include "uid_visibility.hpp"
@@ -86,14 +84,14 @@ bool classIs(P object,const char* name){
 #include "avatar_switch.hpp"
 #include "region_unlock.hpp"
 bool ready(P b){
-    P root=read<P>(b+profile::singletonRoot);
+    P root=read<P>(b+profile::active->singletonRoot);
     if(!root)return false;
-    P m=read<P>(root+0x9110),i=read<P>(root+0x8f30),v=read<P>(root+0xf18),objA=read<P>(root+0xeb8);
-    if(!classIs(m,"IPMOMCBHCEE")||!classIs(i,"OGFHCKBNINB")||!classIs(v,"ConfigVars")||!objA)return false;
-    P p=read<P>(v+0x88),bind=read<P>(i+0xb8),k=read<P>(root+0x10c0),mou=read<P>(objA+0xc8);
-    if(!classIs(p,"PlatformVars")||!classIs(bind,"IAIBEHLKPBO")||!classIs(k,"Keyboard")||!classIs(mou,"Mouse"))return false;
-    P source=read<P>(mou+0x150),keys=read<P>(k+0x100);
-    if(!classIs(source,"UnityUnifiedMouseSource")||!classIs(keys,"UnityUnifiedKeyboardSource")||!classIs(read<P>(bind+0x40),"Player"))return false;
+    P m=read<P>(root+offsets().rootManager),i=read<P>(root+offsets().rootInput),v=read<P>(root+offsets().rootConfig),objA=read<P>(root+offsets().rootSources);
+    if(!classIs(m,gameClasses().manager)||!classIs(i,gameClasses().input)||!classIs(v,"ConfigVars")||!objA)return false;
+    P p=read<P>(v+offsets().configPlatform),bind=read<P>(i+offsets().inputBinding),k=read<P>(root+offsets().rootKeyboard),mou=read<P>(objA+offsets().sourcesMouse);
+    if(!classIs(p,"PlatformVars")||!classIs(bind,gameClasses().binding)||!classIs(k,"Keyboard")||!classIs(mou,"Mouse"))return false;
+    P source=read<P>(mou+offsets().mouseSource),keys=read<P>(k+offsets().keyboardSource);
+    if(!classIs(source,"UnityUnifiedMouseSource")||!classIs(keys,"UnityUnifiedKeyboardSource")||!classIs(read<P>(bind+offsets().bindingPlayer),"Player"))return false;
     manager=m;input=i;binding=bind;platform=p;keyboard=k;mouse=mou;mouseSource=source;keyboardSource=keys;return true;
 }
 void apply(P b){
@@ -101,7 +99,7 @@ void apply(P b){
     applyCalls++;
     if(!applied){
         if(!inputBaselineSaved){
-            baseline={read<int>(manager+0x350),read<int>(input+0x164),read<uint8_t>(platform+0x10),read<uint8_t>(platform+0x11),read<uint8_t>(keyboard+0xd5),read<uint8_t>(mouse+0xd5)};
+            baseline={read<int>(manager+offsets().device),read<int>(input+offsets().inputMode),read<uint8_t>(platform+offsets().disableKeyboard),read<uint8_t>(platform+offsets().disableMouse),read<uint8_t>(keyboard+offsets().controllerEnabled),read<uint8_t>(mouse+offsets().controllerEnabled)};
             inputBaselineSaved=true;
         }
         // A main page created for mobile retains its controls and cursor policy
@@ -115,26 +113,26 @@ void apply(P b){
             log("Explicit in-world PC activation completed through native UI transition");
         }
     }
-    write<uint8_t>(platform+0x10,0);write<uint8_t>(platform+0x11,0);
-    auto setController=reinterpret_cast<ControllerSetter>(b+profile::setController);
+    write<uint8_t>(platform+offsets().disableKeyboard,0);write<uint8_t>(platform+offsets().disableMouse,0);
+    auto setController=reinterpret_cast<ControllerSetter>(b+profile::active->setController);
     setController(reinterpret_cast<void*>(keyboard),true,nullptr);
     setController(reinterpret_cast<void*>(mouse),true,nullptr);
     originalDeviceSetter(reinterpret_cast<void*>(manager),1,true,nullptr);
-    write<int>(input+0x164,2);
-    reinterpret_cast<MapsSetter>(b+profile::selectMaps)(reinterpret_cast<void*>(binding),2,nullptr);
+    write<int>(input+offsets().inputMode,2);
+    reinterpret_cast<MapsSetter>(b+profile::active->selectMaps)(reinterpret_cast<void*>(binding),2,nullptr);
     applied=true;stage=2;log("PC UI and Rewired keyboard/mouse rule set applied");
 }
 void restore(P b){
     if(!applied)return;
-    write<int>(input+0x164,baseline.mode);
-    reinterpret_cast<MapsSetter>(b+profile::selectMaps)(reinterpret_cast<void*>(binding),baseline.mode,nullptr);
+    write<int>(input+offsets().inputMode,baseline.mode);
+    reinterpret_cast<MapsSetter>(b+profile::active->selectMaps)(reinterpret_cast<void*>(binding),baseline.mode,nullptr);
     originalDeviceSetter(reinterpret_cast<void*>(manager),baseline.device,true,nullptr);
-    reinterpret_cast<ControllerSetter>(b+profile::setController)(reinterpret_cast<void*>(keyboard),baseline.keyboard!=0,nullptr);
-    reinterpret_cast<ControllerSetter>(b+profile::setController)(reinterpret_cast<void*>(mouse),baseline.mouse!=0,nullptr);
-    write<uint8_t>(platform+0x10,baseline.disableKeyboard);write<uint8_t>(platform+0x11,baseline.disableMouse);
+    reinterpret_cast<ControllerSetter>(b+profile::active->setController)(reinterpret_cast<void*>(keyboard),baseline.keyboard!=0,nullptr);
+    reinterpret_cast<ControllerSetter>(b+profile::active->setController)(reinterpret_cast<void*>(mouse),baseline.mouse!=0,nullptr);
+    write<uint8_t>(platform+offsets().disableKeyboard,baseline.disableKeyboard);write<uint8_t>(platform+offsets().disableMouse,baseline.disableMouse);
     restoreLookFactors();applied=false;inputBaselineSaved=false;inputApplyRetryAt=0;stage=3;captured=false;log("Runtime input baseline restored");
 }
-bool pcModeLocked(){return focusGuard&&enabled&&stage==2&&applied&&read<int>(manager+0x350,-1)==1&&read<int>(input+0x164,-1)==2;}
+bool pcModeLocked(){return focusGuard&&enabled&&stage==2&&applied&&read<int>(manager+offsets().device,-1)==1&&read<int>(input+offsets().inputMode,-1)==2;}
 void deviceSetterHook(void* self,int device,bool refresh,void* method){
     deviceRequests++;lastDevice=device;
     if(reinterpret_cast<P>(self)==manager&&device!=1&&pcModeLocked()){
@@ -166,7 +164,7 @@ bool escapeRouteHook(void* self,void* method){
     // Only the main-page Cancel action's branch uses the shared in-game Back path.
     // Other callers retain the actual controller-mode result and its side effects.
     if(enabled&&stage==2&&windowFocused&&inputMode==2&&reinterpret_cast<P>(self)==input&&
-       caller==base.load()+profile::escapeRouteCall+4){
+       caller==base.load()+profile::active->escapeRouteCall+4){
         escapeDispatches++;
         log("Escape action routed to the original in-game Back handler");
         return true;
@@ -184,11 +182,11 @@ void tickHook(void* self,void* method){
             updateAvatarFade(b);
         }
         if(b&&ready(b)&&reinterpret_cast<P>(self)==manager){
-            if(enabled){if(!applied||read<int>(manager+0x350)!=1||read<int>(input+0x164)!=2)apply(b);}
+            if(enabled){if(!applied||read<int>(manager+offsets().device)!=1||read<int>(input+offsets().inputMode)!=2)apply(b);}
             else if(applied)restore(b);
             else if(stage==1)stage=4;
             updateLookFactors();
-            cursor=read<int>(manager+0x324,1000);inputMode=read<int>(input+0x164,-1);
+            cursor=effectiveCursor(read<int>(manager+offsets().cursor,1000));inputMode=read<int>(input+offsets().inputMode,-1);
             updateUidVisibility(b);
             updateCrafting(b);
             updateExpedition(b);
@@ -202,38 +200,38 @@ void tickHook(void* self,void* method){
 void mouseHook(void* self,void* data,void* method){
     originalMouse(self,data,method);
     if(!enabled||!applied||reinterpret_cast<P>(self)!=mouseSource)return;
-    const P axes=read<P>(reinterpret_cast<P>(data)+0x30);
-    if(!classIs(axes,"Single[]")||read<int>(axes+0x18)!=4)return;
+    const P axes=read<P>(reinterpret_cast<P>(data)+offsets().inputAxes);
+    if(!classIs(axes,"Single[]")||read<int>(axes+offsets().arrayLength)!=4)return;
     mouseFrames++;
-    float values[4]{};if(!readMemory(axes+0x20,values,sizeof(values)))return;
+    float values[4]{};if(!readMemory(axes+offsets().arrayData,values,sizeof(values)))return;
     if(captureEnabled&&captured&&windowFocused&&cursor==-1){
         std::lock_guard<std::mutex> guard(inputMutex);
         values[0]=relativeX;values[1]=relativeY;values[2]=scrollY;values[3]=scrollX;
         relativeX=relativeY=scrollY=scrollX=0;
-        P buttonsArray=read<P>(reinterpret_cast<P>(data)+0x28);
-        if(classIs(buttonsArray,"Boolean[]")&&read<int>(buttonsArray+0x18)==7){
+        P buttonsArray=read<P>(reinterpret_cast<P>(data)+offsets().inputButtons);
+        if(classIs(buttonsArray,"Boolean[]")&&read<int>(buttonsArray+offsets().arrayLength)==7){
             const unsigned current=buttons|pendingButtons;pendingButtons=0;
-            for(unsigned n=0;n<7;n++)write<uint8_t>(buttonsArray+0x20+n,(current>>n)&1);
+            for(unsigned n=0;n<7;n++)write<uint8_t>(buttonsArray+offsets().arrayData+n,(current>>n)&1);
         }
-        write<float>(axes+0x28,values[2]);write<float>(axes+0x2c,values[3]);
+        write<float>(axes+offsets().arrayData+2*sizeof(float),values[2]);write<float>(axes+offsets().arrayData+3*sizeof(float),values[3]);
     }else if(nowMs()<suppressUntil){values[0]=values[1]=0;}
     const float scale=mouseScale.load();
-    for(unsigned n=0;n<2;n++)if(std::isfinite(values[n]))write<float>(axes+0x20+n*4,values[n]*scale);
+    for(unsigned n=0;n<2;n++)if(std::isfinite(values[n]))write<float>(axes+offsets().arrayData+n*4,values[n]*scale);
 }
 void keyboardHook(void* self,void* data,void* method){
     originalKeyboard(self,data,method);
     if(!enabled||!applied||reinterpret_cast<P>(self)!=keyboardSource)return;
-    P keys=read<P>(reinterpret_cast<P>(data)+0x28),map=read<P>(keyboard+0x108);
+    P keys=read<P>(reinterpret_cast<P>(data)+offsets().inputButtons),map=read<P>(keyboard+offsets().keyboardMap);
     if(!classIs(keys,"Boolean[]")||!classIs(map,"Int32[]"))return;
-    int count=read<int>(keys+0x18),length=read<int>(map+0x18);
+    int count=read<int>(keys+offsets().arrayLength),length=read<int>(map+offsets().arrayLength);
     if(count!=132||length<=271||length>512)return;
     std::lock_guard<std::mutex> guard(keyMutex);
     if(!windowFocused){heldKeys=pendingKeys=0;}
     const unsigned pressed=heldKeys|pendingKeys;
     pendingKeys=0;
     for(unsigned n=0;n<3;n++){
-        int index=read<int>(map+0x20+specialKeyCodes[n]*4,-1);
-        if(index>=0&&index<count)write<uint8_t>(keys+0x20+index,(pressed>>n)&1);
+        int index=read<int>(map+offsets().arrayData+specialKeyCodes[n]*4,-1);
+        if(index>=0&&index<count)write<uint8_t>(keys+offsets().arrayData+index,(pressed>>n)&1);
     }
     keyboardFrames++;
 }
@@ -241,21 +239,21 @@ void install(P address){
     std::lock_guard<std::mutex> guard(installMutex);
     if(base||!hookFunction)return;
     base=address;stage=1;
-    const bool corePins=pinsMatch(address,profile::corePins);
-    craftVerified=pinsMatch(address,profile::craftPins);
-    dailyVerified=pinsMatch(address,profile::dailyPins);
-    expeditionVerified=pinsMatch(address,profile::expeditionPins);
+    const bool corePins=pinsMatch(address,profile::active->corePins);
+    craftVerified=pinsMatch(address,profile::active->craftPins);
+    dailyVerified=pinsMatch(address,profile::active->dailyPins);
+    expeditionVerified=pinsMatch(address,profile::active->expeditionPins);
     bool coreHooks=false;
     if(corePins){
         auto hook=[&](uintptr_t rva,void* replace,void** original){
             return hookFunction((void*)(address+rva),replace,original)==0;
         };
         bool ok=true;
-        ok=hook(profile::setDevice,(void*)deviceSetterHook,(void**)&originalDeviceSetter)&&ok;
-        ok=hook(profile::switchInputMode,(void*)modeSwitchHook,(void**)&originalModeSwitch)&&ok;
-        ok=hook(profile::escapeRoutePredicate,(void*)escapeRouteHook,(void**)&originalEscapeRoute)&&ok;
-        ok=hook(profile::mouseUpdate,(void*)mouseHook,(void**)&originalMouse)&&ok;
-        ok=hook(profile::keyboardUpdate,(void*)keyboardHook,(void**)&originalKeyboard)&&ok;
+        ok=hook(profile::active->setDevice,(void*)deviceSetterHook,(void**)&originalDeviceSetter)&&ok;
+        ok=hook(profile::active->switchInputMode,(void*)modeSwitchHook,(void**)&originalModeSwitch)&&ok;
+        ok=hook(profile::active->escapeRoutePredicate,(void*)escapeRouteHook,(void**)&originalEscapeRoute)&&ok;
+        ok=hook(profile::active->mouseUpdate,(void*)mouseHook,(void**)&originalMouse)&&ok;
+        ok=hook(profile::active->keyboardUpdate,(void*)keyboardHook,(void**)&originalKeyboard)&&ok;
         coreHooks=ok;
     }
     installPhoto(address);
@@ -268,7 +266,7 @@ void install(P address){
     installTeamLoading(address);
     installAvatarSwitch(address);
     installRegionUnlock(address);
-    if(corePins&&coreHooks&&hookFunction((void*)(address+profile::tick),(void*)tickHook,(void**)&originalTick)==0){
+    if(corePins&&coreHooks&&hookFunction((void*)(address+profile::active->tick),(void*)tickHook,(void**)&originalTick)==0){
         log("Native hooks installed for pinned 7.3 ARM64 library (core ready)");
     }else{
         stage=corePins?-2:-1;
@@ -277,15 +275,51 @@ void install(P address){
         else log("Core 7.3 tick hook failed; independent hooks unaffected");
     }
 }
+bool matchesBuild(const dl_phdr_info& info,const profile::Profile& config){
+    for(size_t i=0;i<info.dlpi_phnum;i++){
+        const auto& segment=info.dlpi_phdr[i];
+        if(segment.p_type!=PT_NOTE)continue;
+        P pos=info.dlpi_addr+segment.p_vaddr;
+        const P end=pos+segment.p_memsz;
+        while(pos<end&&end-pos>=sizeof(Elf64_Nhdr)){
+            Elf64_Nhdr note{};
+            if(!readMemory(pos,&note,sizeof(note)))return false;
+            pos+=sizeof(note);
+            const P desc=pos+((P(note.n_namesz)+3)&~P(3));
+            const P next=desc+((P(note.n_descsz)+3)&~P(3));
+            if(next>end)break;
+            if(note.n_type==NT_GNU_BUILD_ID&&note.n_namesz==4&&note.n_descsz==sizeof(config.buildId)){
+                char vendor[4];unsigned char id[sizeof(config.buildId)];
+                if(readMemory(pos,vendor,4)&&!std::memcmp(vendor,"GNU",4)&&readMemory(desc,id,sizeof(id)))
+                    return !std::memcmp(id,config.buildId,sizeof(id));
+            }
+            pos=next;
+        }
+    }
+    return false;
+}
 int findModule(dl_phdr_info* info,size_t,void*){
     const char* name=info->dlpi_name;
-    if(name&&std::strstr(name,"libyuanshen.so")){install(info->dlpi_addr);return 1;}return 0;
+    if(!name||!std::strstr(name,"libyuanshen.so"))return 0;
+    if(!matchesBuild(*info,*profile::active)){
+        stage=-1;log("Unsupported game library Build ID, skipping native hooks");return 1;
+    }
+    install(info->dlpi_addr);return 1;
 }
 void loaded(const char* name,void*){if(name&&std::strstr(name,"libyuanshen.so"))dl_iterate_phdr(findModule,nullptr);}
 }
 
 extern "C" __attribute__((visibility("default"),used)) ModuleLoaded native_init(const NativeAPIEntries* api){
     if(!api||!api->hook_func)return nullptr;
+    char process[128]{};
+    FILE* cmd=std::fopen("/proc/self/cmdline","rb");
+    if(!cmd)return nullptr;
+    const size_t size=std::fread(process,1,sizeof(process)-1,cmd);
+    std::fclose(cmd);
+    const auto* config=size?profile::forPackage(process):nullptr;
+    if(!config)return nullptr;
+    profile::active=config;
+    __android_log_print(ANDROID_LOG_INFO,"vovotool","Profile %s %s",config->packageName,config->version);
     hookFunction=api->hook_func;dl_iterate_phdr(findModule,nullptr);return loaded;
 }
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*,void*){log("JNI loaded");return JNI_VERSION_1_6;}
@@ -426,7 +460,7 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_photoSt
 extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_requestLookRefresh(JNIEnv*,jclass,jlong token){static jlong previous=0;if(token&&token!=previous){previous=token;lookRefreshRequested=true;}}
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_lookState(JNIEnv* env,jclass){
     const P p=input;auto pack=[](float v){return std::isfinite(v)&&std::abs(v)<1000?jint(v*1000000):jint(-2147483647);};
-    jint values[]={lookStatus.load(),lookFixes.load(),lookRecalculations.load(),lookWriter.load(),pack(read<float>(p+0x18c)),pack(read<float>(p+0x190)),pack(read<float>(p+0x184)),pack(read<float>(p+0x188)),pack(read<float>(p+0x140)),read<int>(p+0x164,-1),lookVerified?1:0,lookRefreshRequested?1:0};
+    jint values[]={lookStatus.load(),lookFixes.load(),lookRecalculations.load(),lookWriter.load(),pack(read<float>(p+offsets().lookSourceX)),pack(read<float>(p+offsets().lookSourceY)),pack(read<float>(p+offsets().lookCacheX)),pack(read<float>(p+offsets().lookCacheY)),pack(read<float>(p+offsets().lookSpeed)),read<int>(p+offsets().inputMode,-1),lookVerified?1:0,lookRefreshRequested?1:0};
     jintArray result=env->NewIntArray(12);env->SetIntArrayRegion(result,0,12,values);return result;
 }
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_renderState(JNIEnv* env,jclass){

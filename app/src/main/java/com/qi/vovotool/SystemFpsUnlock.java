@@ -43,7 +43,7 @@ final class SystemFpsUnlock {
                             try {
                                 Object value = param.args[0];
                                 if (!(value instanceof String) || !isGame((String) value)) return;
-                                int target = target();
+                                int target = target((String) value);
                                 if (target <= SystemFpsPolicy.MINIMUM) return;
                                 int requested = ((Integer) param.args[1]).intValue();
                                 int userFps = XposedHelpers.getIntField(param.thisObject, "mUserFps");
@@ -81,7 +81,7 @@ final class SystemFpsUnlock {
                             try {
                                 Object value = XposedHelpers.getObjectField(param.thisObject, "mCurrentFgPkg");
                                 if (!(value instanceof String) || !isGame((String) value)) return;
-                                int target = target();
+                                int target = target((String) value);
                                 if (target <= SystemFpsPolicy.MINIMUM) return;
                                 int requested = ((Integer) param.args[0]).intValue();
                                 if (requested < target) {
@@ -104,11 +104,19 @@ final class SystemFpsUnlock {
     }
 
     private static boolean isGame(String pkg) {
-        return Settings.GAME.equals(pkg);
+        return Settings.isGame(pkg);
     }
 
     /** 0 means "leave the system policy alone"; otherwise a display rate above 60. */
-    private static int target() {
+    private static String cachedGame;
+    private static synchronized int target(String game) {
+        if(!game.equals(cachedGame)){
+            cachedGame=game;
+            lastRead=0;
+            lastApplied=-1;
+            lastRequested=0;
+            lastReported=new int[0];
+        }
         long now = SystemClock.elapsedRealtime();
         if (lastRead != 0 && now - lastRead < CACHE_MS) return cachedTarget;
         lastRead = now;
@@ -117,7 +125,7 @@ final class SystemFpsUnlock {
         if (context != null) {
             Cursor cursor = null;
             try {
-                cursor = context.getContentResolver().query(Uri.parse(CONFIG), null, null, null, null);
+                cursor = context.getContentResolver().query(Uri.parse(CONFIG).buildUpon().appendQueryParameter("game",game).build(), null, null, null, null);
                 if (cursor != null && cursor.moveToFirst()) {
                     int active = cursor.getInt(cursor.getColumnIndexOrThrow("active"));
                     int fps = cursor.getInt(cursor.getColumnIndexOrThrow("target_fps"));
@@ -178,7 +186,7 @@ final class SystemFpsUnlock {
         try {
             Bundle extras = new Bundle();
             extras.putIntArray("systemFpsState", state);
-            context.getContentResolver().call(Uri.parse(CONFIG), "report_system_fps", null, extras);
+            context.getContentResolver().call(Uri.parse(CONFIG), "report_system_fps", cachedGame, extras);
         } catch (Throwable ignored) {
         }
     }

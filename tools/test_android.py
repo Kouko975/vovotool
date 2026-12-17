@@ -49,6 +49,8 @@ def main():
             run(*adb, "push", "-q", binary, dest)
             run(*adb, "shell", "chmod", "700", dest)
             run(*adb, "shell", dest)
+            if binary.name == "map_mouse_test":
+                run(*adb, "shell", dest, "global")
     finally:
         run(*adb, "shell", "rm", "-f", *(remote + "/" + b.name for b in binaries))
         run(*adb, "shell", "rmdir", remote)

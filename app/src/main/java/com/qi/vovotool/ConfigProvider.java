@@ -34,11 +34,14 @@ public final class ConfigProvider extends ContentProvider {
     static volatile int[] lastFocusState=new int[0],lastWindowState=new int[0];
     static volatile int[] lastSystemFpsState=new int[0];
     @Override public boolean onCreate(){Settings.grantGameAccess(getContext());return true;}
-    private void checkCaller(){
-        int uid=Binder.getCallingUid();if(uid==Process.myUid())return;
-        String[] packages=getContext().getPackageManager().getPackagesForUid(uid);
-        if(packages!=null)for(String name:packages)if(Settings.GAME.equals(name))return;
-        throw new SecurityException("Only the scoped game may read module configuration");
+    static void clearReports(){
+        lastReport=regionUnlockToken=renderCaptureToken=lookRefreshToken=0;
+        lastRenderProbe="{}";
+        lastRegionUnlockState=lastGraphicsState=lastRenderState=lastPhotoState=new int[0];
+        lastLookState=lastTouchLookState=lastAvatarSwitchTraceState=lastAvatarSwitchState=new int[0];
+        lastAvatarFadeState=lastTeamLoadingState=lastMapMouseState=lastState=new int[0];
+        lastUidState=lastCraftState=lastDailyState=lastQrState=new int[0];
+        lastExpeditionState=lastFocusState=lastWindowState=lastSystemFpsState=new int[0];
     }
     private void checkSystemCaller(){
         int uid=Binder.getCallingUid();if(uid==Process.myUid())return;
@@ -53,20 +56,26 @@ public final class ConfigProvider extends ContentProvider {
         throw new SecurityException("Only the HyperOS power service may read the frame rate policy");
     }
     @Override public Cursor query(Uri uri,String[] projection,String selection,String[] args,String sort){
-        if(SYSTEM_FPS_PATH.equals(uri.getLastPathSegment()))return systemFpsCursor();
-        checkCaller();
+        if(SYSTEM_FPS_PATH.equals(uri.getLastPathSegment()))return systemFpsCursor(uri.getQueryParameter("game"));
+        String game=Settings.gameForCaller(getContext(),Binder.getCallingUid());
         long identity=Binder.clearCallingIdentity();
         try{RootProxyService.reconcile(getContext());}finally{Binder.restoreCallingIdentity(identity);}
-        SharedPreferences p=Settings.preferences(getContext());
-        if(!DeveloperMode.allowed(Settings.developerLevel(p),"unlock_regions")||!p.getBoolean("enabled",true))regionUnlockToken=0;
-        MatrixCursor result=new MatrixCursor(new String[]{"enabled","capture","mouse_scale","touchpad_gain","proxy_port","proxy_token","hide_uid","focus_guard","portable_craft","craft_key","craft_meta","portable_daily","daily_key","daily_meta","qr_login","portable_expedition","expedition_key","expedition_meta","graphics_enabled","render_resolution","render_width","render_height","target_fps","system_fps_unlock","effect_enhance","veg_percent","render_path","render_capture","look_refresh","skip_team_loading","disable_character_fade","no_avatar_switch_cd","developer_level","region_unlock_token"});
-        result.addRow(new Object[]{p.getBoolean("enabled",true)?1:0,p.getBoolean("capture",true)?1:0,p.getFloat("mouse_scale",0.02f),p.getFloat("touchpad_gain",0.25f),RootProxyService.port,RootProxyService.token,Settings.effective(p,"hide_uid",true)?1:0,p.getBoolean("focus_guard",true)?1:0,Settings.effective(p,"portable_craft",true)?1:0,p.getInt("craft_key",Shortcut.DEFAULT_KEY),p.getInt("craft_meta",0)&Shortcut.META_MASK,Settings.effective(p,"portable_daily",true)?1:0,p.getInt("daily_key",Shortcut.DEFAULT_DAILY_KEY),p.getInt("daily_meta",0)&Shortcut.META_MASK,Settings.effective(p,"qr_login",true)?1:0,Settings.effective(p,"portable_expedition",true)?1:0,p.getInt("expedition_key",Shortcut.DEFAULT_EXPEDITION_KEY),p.getInt("expedition_meta",0)&Shortcut.META_MASK,p.getBoolean("graphics_enabled",false)?1:0,p.getBoolean("render_resolution",false)?1:0,p.getInt("render_width",0),p.getInt("render_height",0),p.getInt("target_fps",0),p.getBoolean("system_fps_unlock",false)?1:0,p.getBoolean("effect_enhance",false)?1:0,p.getInt("veg_percent",100),p.getInt("render_path",3),renderCaptureToken,lookRefreshToken,Settings.effective(p,"skip_team_loading",true)?1:0,p.getBoolean("disable_character_fade",true)?1:0,Settings.effective(p,"no_avatar_switch_cd",false)?1:0,Settings.developerLevel(p),DeveloperMode.allowed(Settings.developerLevel(p),"unlock_regions")&&android.os.SystemClock.elapsedRealtime()-regionUnlockToken<60000?regionUnlockToken:0L});
-        return result;
+        // 游戏进程按自己的包名读对应区服的配置，主页选择只决定启动哪个游戏。
+        SharedPreferences p=Settings.preferencesFor(getContext(),game);
+        boolean useProxy=p.getBoolean(Settings.TOUCHPAD_COMPAT,false);
+        synchronized(ConfigProvider.class){
+            boolean selected=game.equals(Settings.activeGame(getContext()));
+            if(selected&&(!DeveloperMode.allowed(Settings.developerLevel(p),"unlock_regions")||!p.getBoolean("enabled",true)))regionUnlockToken=0;
+            MatrixCursor result=new MatrixCursor(new String[]{"enabled","capture","mouse_scale","touchpad_gain","proxy_port","proxy_token","hide_uid","focus_guard","portable_craft","craft_key","craft_meta","portable_daily","daily_key","daily_meta","qr_login","portable_expedition","expedition_key","expedition_meta","graphics_enabled","render_resolution","render_width","render_height","target_fps","system_fps_unlock","effect_enhance","veg_percent","render_path","render_capture","look_refresh","skip_team_loading","disable_character_fade","no_avatar_switch_cd","developer_level","region_unlock_token"});
+            result.addRow(new Object[]{p.getBoolean("enabled",true)?1:0,p.getBoolean("capture",true)?1:0,p.getFloat("mouse_scale",0.02f),p.getFloat("touchpad_gain",0.25f),useProxy?RootProxyService.port:0,useProxy?RootProxyService.token:"",Settings.effective(p,"hide_uid",true)?1:0,p.getBoolean("focus_guard",true)?1:0,Settings.effective(p,"portable_craft",true)?1:0,p.getInt("craft_key",Shortcut.DEFAULT_KEY),p.getInt("craft_meta",0)&Shortcut.META_MASK,Settings.effective(p,"portable_daily",true)?1:0,p.getInt("daily_key",Shortcut.DEFAULT_DAILY_KEY),p.getInt("daily_meta",0)&Shortcut.META_MASK,Settings.GAME.equals(game)&&Settings.effective(p,"qr_login",true)?1:0,Settings.effective(p,"portable_expedition",true)?1:0,p.getInt("expedition_key",Shortcut.DEFAULT_EXPEDITION_KEY),p.getInt("expedition_meta",0)&Shortcut.META_MASK,p.getBoolean("graphics_enabled",false)?1:0,p.getBoolean("render_resolution",false)?1:0,p.getInt("render_width",0),p.getInt("render_height",0),p.getInt("target_fps",0),p.getBoolean("system_fps_unlock",false)?1:0,p.getBoolean("effect_enhance",false)?1:0,p.getInt("veg_percent",100),p.getInt("render_path",3),selected?renderCaptureToken:0L,selected?lookRefreshToken:0L,Settings.effective(p,"skip_team_loading",true)?1:0,p.getBoolean("disable_character_fade",true)?1:0,Settings.effective(p,"no_avatar_switch_cd",false)?1:0,Settings.developerLevel(p),selected&&DeveloperMode.allowed(Settings.developerLevel(p),"unlock_regions")&&android.os.SystemClock.elapsedRealtime()-regionUnlockToken<60000?regionUnlockToken:0L});
+            return result;
+        }
     }
     /** Narrow view for the HyperOS power service: frame rate policy only, no side effects. */
-    private Cursor systemFpsCursor(){
+    private Cursor systemFpsCursor(String game){
         checkSystemCaller();
-        SharedPreferences p=Settings.preferences(getContext());
+        if(!Settings.isGame(game))throw new IllegalArgumentException("Unknown game");
+        SharedPreferences p=Settings.preferencesFor(getContext(),game);
         // The system policy only matters while the module actually overrides the game's
         // frame cap. It must not depend on the PC UI/native input switch.
         boolean active=p.getBoolean("graphics_enabled",false)&&p.getBoolean("system_fps_unlock",false);
@@ -78,7 +87,7 @@ public final class ConfigProvider extends ContentProvider {
         if("report_system_fps".equals(method)&&extras!=null){
             checkSystemCaller();
             int[] state=extras.getIntArray("systemFpsState");
-            if(state!=null&&state.length==4)lastSystemFpsState=state;
+            if(Settings.activeGame(getContext()).equals(arg)&&state!=null&&state.length==4)lastSystemFpsState=state;
             return Bundle.EMPTY;
         }
         if("unlock_regions".equals(method)&&(Binder.getCallingUid()==Process.myUid()||Binder.getCallingUid()==0)){
@@ -164,30 +173,33 @@ public final class ConfigProvider extends ContentProvider {
             if(!"true".equals(arg)&&!"false".equals(arg))throw new IllegalArgumentException("Expected true or false");
             Settings.preferences(getContext()).edit().putBoolean("hide_uid",Boolean.parseBoolean(arg)).apply();return Bundle.EMPTY;
         }
-        checkCaller();
-        if("report".equals(method)&&extras!=null){int[] value=extras.getIntArray("regionUnlockState");if(value!=null&&value.length==5)lastRegionUnlockState=value;}
-        if("report".equals(method)&&extras!=null){int[] value=extras.getIntArray("avatarSwitchTraceState");if(value!=null&&value.length==14)lastAvatarSwitchTraceState=value;}
-        if("report".equals(method)&&extras!=null){int[] value=extras.getIntArray("avatarSwitchState");if(value!=null&&value.length==14)lastAvatarSwitchState=value;}
-        if("report".equals(method)&&extras!=null){int[] fade=extras.getIntArray("avatarFadeState");if(fade!=null&&fade.length==8)lastAvatarFadeState=fade;}
-        if("report".equals(method)&&extras!=null){int[] team=extras.getIntArray("teamLoadingState");if(team!=null&&team.length==7)lastTeamLoadingState=team;}
-        if("report".equals(method)&&extras!=null){int[] look=extras.getIntArray("lookState");if(look!=null&&look.length==12)lastLookState=look;}
-        if("report".equals(method)&&extras!=null){int[] touch=extras.getIntArray("touchLookState");if(touch!=null&&touch.length==3)lastTouchLookState=touch;}
-        if("report".equals(method)&&extras!=null){int[] map=extras.getIntArray("mapMouseState");if(map!=null&&map.length==6)lastMapMouseState=map;}
-        if("report".equals(method)&&extras!=null){String probe=extras.getString("renderProbe");if(probe!=null&&probe.length()<=700000)lastRenderProbe=probe;}
-        if("report".equals(method)&&extras!=null){int[] render=extras.getIntArray("renderState");if(render!=null&&render.length==12)lastRenderState=render;int[] photo=extras.getIntArray("photoState");if(photo!=null&&photo.length==10)lastPhotoState=photo;}
-        if("report".equals(method)&&extras!=null){int[] graphics=extras.getIntArray("graphicsState");if(graphics!=null&&graphics.length==21)lastGraphicsState=graphics;}
-        if("report".equals(method)&&extras!=null){int[] expedition=extras.getIntArray("expeditionState");if(expedition!=null&&expedition.length==6)lastExpeditionState=expedition;}
-        if("report".equals(method)&&extras!=null){int[] qr=extras.getIntArray("qrState");if(qr!=null&&qr.length==5)lastQrState=qr;}
-        if("report".equals(method) && extras!=null){int[] state=extras.getIntArray("state");if(state!=null&&state.length<=10){lastState=state;lastReport=System.currentTimeMillis();}}
-        if("report".equals(method) && extras!=null){int[] uid=extras.getIntArray("uidState");if(uid!=null&&uid.length==5)lastUidState=uid;}
-        if("report".equals(method)&&extras!=null){int[] daily=extras.getIntArray("dailyState");if(daily!=null&&daily.length==6)lastDailyState=daily;}
-        if("report".equals(method) && extras!=null){int[] craft=extras.getIntArray("craftState");if(craft!=null&&craft.length==6)lastCraftState=craft;}
-        if("report".equals(method) && extras!=null){
-            int[] focus=extras.getIntArray("focusState"),window=extras.getIntArray("windowState");
-            if(focus!=null&&focus.length==9)lastFocusState=focus;
-            if(window!=null&&window.length==10)lastWindowState=window;
+        String game=Settings.gameForCaller(getContext(),Binder.getCallingUid());
+        synchronized(ConfigProvider.class){
+            if(!game.equals(Settings.activeGame(getContext())))return Bundle.EMPTY;
+            if("report".equals(method)&&extras!=null){int[] value=extras.getIntArray("regionUnlockState");if(value!=null&&value.length==5)lastRegionUnlockState=value;}
+            if("report".equals(method)&&extras!=null){int[] value=extras.getIntArray("avatarSwitchTraceState");if(value!=null&&value.length==14)lastAvatarSwitchTraceState=value;}
+            if("report".equals(method)&&extras!=null){int[] value=extras.getIntArray("avatarSwitchState");if(value!=null&&value.length==14)lastAvatarSwitchState=value;}
+            if("report".equals(method)&&extras!=null){int[] fade=extras.getIntArray("avatarFadeState");if(fade!=null&&fade.length==8)lastAvatarFadeState=fade;}
+            if("report".equals(method)&&extras!=null){int[] team=extras.getIntArray("teamLoadingState");if(team!=null&&team.length==7)lastTeamLoadingState=team;}
+            if("report".equals(method)&&extras!=null){int[] look=extras.getIntArray("lookState");if(look!=null&&look.length==12)lastLookState=look;}
+            if("report".equals(method)&&extras!=null){int[] touch=extras.getIntArray("touchLookState");if(touch!=null&&touch.length==3)lastTouchLookState=touch;}
+            if("report".equals(method)&&extras!=null){int[] map=extras.getIntArray("mapMouseState");if(map!=null&&map.length==6)lastMapMouseState=map;}
+            if("report".equals(method)&&extras!=null){String probe=extras.getString("renderProbe");if(probe!=null&&probe.length()<=700000)lastRenderProbe=probe;}
+            if("report".equals(method)&&extras!=null){int[] render=extras.getIntArray("renderState");if(render!=null&&render.length==12)lastRenderState=render;int[] photo=extras.getIntArray("photoState");if(photo!=null&&photo.length==10)lastPhotoState=photo;}
+            if("report".equals(method)&&extras!=null){int[] graphics=extras.getIntArray("graphicsState");if(graphics!=null&&graphics.length==21)lastGraphicsState=graphics;}
+            if("report".equals(method)&&extras!=null){int[] expedition=extras.getIntArray("expeditionState");if(expedition!=null&&expedition.length==6)lastExpeditionState=expedition;}
+            if("report".equals(method)&&extras!=null){int[] qr=extras.getIntArray("qrState");if(qr!=null&&qr.length==5)lastQrState=qr;}
+            if("report".equals(method) && extras!=null){int[] state=extras.getIntArray("state");if(state!=null&&state.length<=10){lastState=state;lastReport=System.currentTimeMillis();}}
+            if("report".equals(method) && extras!=null){int[] uid=extras.getIntArray("uidState");if(uid!=null&&uid.length==5)lastUidState=uid;}
+            if("report".equals(method)&&extras!=null){int[] daily=extras.getIntArray("dailyState");if(daily!=null&&daily.length==6)lastDailyState=daily;}
+            if("report".equals(method) && extras!=null){int[] craft=extras.getIntArray("craftState");if(craft!=null&&craft.length==6)lastCraftState=craft;}
+            if("report".equals(method) && extras!=null){
+                int[] focus=extras.getIntArray("focusState"),window=extras.getIntArray("windowState");
+                if(focus!=null&&focus.length==9)lastFocusState=focus;
+                if(window!=null&&window.length==10)lastWindowState=window;
+            }
+            return Bundle.EMPTY;
         }
-        return Bundle.EMPTY;
     }
     @Override public String getType(Uri uri){return "vnd.android.cursor.item/vnd.giinput.config";}
     @Override public Uri insert(Uri uri,ContentValues v){throw new UnsupportedOperationException();}

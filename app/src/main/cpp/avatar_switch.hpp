@@ -22,8 +22,8 @@ bool avatarSwitchHook(void* entity,void* target,void* data,int* fail,int* contex
     avatarSwitchCalls++;
     if(avatarSwitchStatus==1&&avatarSwitchEnabled&&windowFocused&&
        contextPageIs(topUiContext(),u"InLevelMainPage")&&
-       classIs((P)entity,"ABNINHDJNFG")&&classIs((P)target,"ABNINHDJNFG")&&
-       classIs((P)data,"JEEJEJFBFMK")&&!p6){
+       classIs((P)entity,gameClasses().entity)&&classIs((P)target,gameClasses().entity)&&
+       classIs((P)data,gameClasses().switchData)&&!p6){
         p6=true;avatarSwitchOverrides++;
     }
     bool result=originalAvatarSwitch(entity,target,data,fail,contextType,p5,p6,p7,a9,a10,method);
@@ -36,16 +36,16 @@ AvatarSwitchRequest originalAvatarSwitchRequest=nullptr;
 std::atomic<unsigned long> avatarSwitchRequests{0},avatarSwitchSent{0};
 bool avatarSwitchRequestHook(void* self,uint64_t guid,uint32_t id,bool a,bool b,bool c,bool d,bool e,bool f,void* method){
     avatarSwitchRequests++;
-    const bool bypass=avatarSwitchStatus==1&&avatarSwitchEnabled&&windowFocused&&classIs((P)self,"EHHKFENGJFD")&&contextPageIs(topUiContext(),u"InLevelMainPage");
-    float saved=read<float>((P)self+0x20c);
+    const bool bypass=avatarSwitchStatus==1&&avatarSwitchEnabled&&windowFocused&&classIs((P)self,gameClasses().player)&&contextPageIs(topUiContext(),u"InLevelMainPage");
+    float saved=read<float>((P)self+offsets().switchTimer);
     if(bypass){
-        write<float>((P)self+0x20c,-1000000.f);
+        write<float>((P)self+offsets().switchTimer,-1000000.f);
         // The seventh explicit flag feeds both the nested change-cooldown check
         // and the native request's ignore-cooldown boolean.
         e=true;
     }
     bool result=originalAvatarSwitchRequest(self,guid,id,a,b,c,d,e,f,method);
-    if(bypass)write<float>((P)self+0x20c,saved);
+    if(bypass)write<float>((P)self+offsets().switchTimer,saved);
     if(result)avatarSwitchSent++;
     return result;
 }
@@ -54,22 +54,22 @@ std::atomic<unsigned> switchCooldownLogs{0};
 float switchCooldownTrace(void* self,void* method){
     float value=originalSwitchCooldown(self,method);
     bool zero=avatarSwitchStatus==1&&avatarSwitchEnabled&&windowFocused&&
-        classIs((P)self,"EHHKFENGJFD")&&contextPageIs(topUiContext(),u"InLevelMainPage");
+        classIs((P)self,gameClasses().player)&&contextPageIs(topUiContext(),u"InLevelMainPage");
     if(value>0&&switchCooldownLogs.fetch_add(1)<24)switchFlowLog("cooldown",static_cast<int>(value),zero,static_cast<int>((P)__builtin_return_address(0)-base.load()));
     return zero?0.f:value;
 }
 bool(*originalAvatarSwitchReady)(void*,void*)=nullptr;
 bool avatarSwitchReadyHook(void* self,void* method){
-    if(avatarSwitchStatus==1&&avatarSwitchEnabled&&windowFocused&&classIs((P)self,"EHHKFENGJFD")&&contextPageIs(topUiContext(),u"InLevelMainPage"))return true;
+    if(avatarSwitchStatus==1&&avatarSwitchEnabled&&windowFocused&&classIs((P)self,gameClasses().player)&&contextPageIs(topUiContext(),u"InLevelMainPage"))return true;
     return originalAvatarSwitchReady(self,method);
 }
 void installAvatarSwitch(P address){
-    for(const auto& pin:profile::avatarSwitchPins){unsigned char bytes[16]{};
+    for(const auto& pin:profile::active->avatarSwitchPins){unsigned char bytes[16]{};
         if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)){avatarSwitchStatus=-1;return;}}
-    if(hookFunction((void*)(address+profile::avatarSwitchCheck),(void*)avatarSwitchHook,(void**)&originalAvatarSwitch)||
-       hookFunction((void*)(address+profile::avatarSwitchRequest),(void*)avatarSwitchRequestHook,(void**)&originalAvatarSwitchRequest)||
-       hookFunction((void*)(address+profile::avatarSwitchReady),(void*)avatarSwitchReadyHook,(void**)&originalAvatarSwitchReady)||
-       hookFunction((void*)(address+profile::switchTraceCooldown),(void*)switchCooldownTrace,(void**)&originalSwitchCooldown)){
+    if(hookFunction((void*)(address+profile::active->avatarSwitchCheck),(void*)avatarSwitchHook,(void**)&originalAvatarSwitch)||
+       hookFunction((void*)(address+profile::active->avatarSwitchRequest),(void*)avatarSwitchRequestHook,(void**)&originalAvatarSwitchRequest)||
+       hookFunction((void*)(address+profile::active->avatarSwitchReady),(void*)avatarSwitchReadyHook,(void**)&originalAvatarSwitchReady)||
+       hookFunction((void*)(address+profile::active->switchTraceCooldown),(void*)switchCooldownTrace,(void**)&originalSwitchCooldown)){
         avatarSwitchStatus=-2;return;
     }
     avatarSwitchStatus=1;

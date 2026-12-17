@@ -33,9 +33,9 @@ std::atomic<int> renderReadbackWidth{0},renderReadbackHeight{0};
 std::atomic<int> nativeResolutionRequests{0},nativeResolutionStatus{0};
 void(*realSetResolution)(int,int,bool,int)=nullptr;
 bool engineOutputSize(P b,int& w,int& h){
-    P screen=read<P>(b+0x16295f58),table=read<P>(screen);
-    if(read<P>(table+0xe0)!=b+profile::graphicsScreenWidth||read<P>(table+0xe8)!=b+profile::graphicsScreenHeight)return false;
-    w=read<int>(screen+0x6c);h=read<int>(screen+0x70);
+    P screen=read<P>(b+offsets().screenSlot),table=read<P>(screen);
+    if(read<P>(table+offsets().screenWidthGetter)!=b+profile::active->graphicsScreenWidth||read<P>(table+offsets().screenHeightGetter)!=b+profile::active->graphicsScreenHeight)return false;
+    w=read<int>(screen+offsets().screenWidth);h=read<int>(screen+offsets().screenHeight);
     if(w<320||h<240||w>8192||h>8192)return false;
     renderOutputWidth=w;renderOutputHeight=h;return true;
 }
@@ -81,43 +81,46 @@ RenderSize chooseRenderSize(uint32_t w,uint32_t h,bool attachment,const Graphics
 }
 PFN_vkGetInstanceProcAddr realInstanceProc=nullptr;
 PFN_vkGetDeviceProcAddr realDeviceProc=nullptr;
-PFN_vkCreateSwapchainKHR realCreateSwap=nullptr;
-PFN_vkGetSwapchainImagesKHR realSwapImages=nullptr;
-PFN_vkCreateImage realCreateImage=nullptr;
-PFN_vkCreateImageView realCreateView=nullptr;
-PFN_vkCreateFramebuffer realCreateFrame=nullptr;
-PFN_vkCmdBeginRenderPass realBeginPass=nullptr;
-PFN_vkCmdEndRenderPass realEndPass=nullptr;
-PFN_vkCmdSetViewport realViewport=nullptr;
-PFN_vkCmdSetScissor realScissor=nullptr;
-PFN_vkDestroyImage realDestroyImage=nullptr;
-PFN_vkDestroyImageView realDestroyView=nullptr;
-PFN_vkDestroyFramebuffer realDestroyFrame=nullptr;
-PFN_vkDestroySwapchainKHR realDestroySwap=nullptr;
-PFN_vkResetCommandBuffer realResetCommand=nullptr;
-PFN_vkCmdCopyImageToBuffer realCopyImageToBuffer=nullptr;
+PFN_vkCreateSwapchainKHR realCreateSwap[2]{};
+PFN_vkGetSwapchainImagesKHR realSwapImages[2]{};
+PFN_vkCreateImage realCreateImage[2]{};
+PFN_vkCreateImageView realCreateView[2]{};
+PFN_vkCreateFramebuffer realCreateFrame[2]{};
+PFN_vkCmdBeginRenderPass realBeginPass[2]{};
+PFN_vkCmdEndRenderPass realEndPass[2]{};
+PFN_vkCmdSetViewport realViewport[2]{};
+PFN_vkCmdSetScissor realScissor[2]{};
+PFN_vkDestroyImage realDestroyImage[2]{};
+PFN_vkDestroyImageView realDestroyView[2]{};
+PFN_vkDestroyFramebuffer realDestroyFrame[2]{};
+PFN_vkDestroySwapchainKHR realDestroySwap[2]{};
+PFN_vkResetCommandBuffer realResetCommand[2]{};
+PFN_vkCmdCopyImageToBuffer realCopyImageToBuffer[2]{};
 PFN_vkVoidFunction deviceProcHook(VkDevice,const char*);
 uintptr_t(*realVulkanInitialize)()=nullptr;
 
+template<bool Device=false>
 VkResult createSwapHook(VkDevice d,const VkSwapchainCreateInfoKHR* p,const VkAllocationCallbacks* a,VkSwapchainKHR* out){
     auto c=graphicsConfiguration();auto info=*p;RenderSize s=chooseRenderSize(p->imageExtent.width,p->imageExtent.height,false,c);
     if(mainRenderSize(p->imageExtent.width,p->imageExtent.height,c)){graphicsSourceWidth=p->imageExtent.width;graphicsSourceHeight=p->imageExtent.height;}
     info.imageExtent={s.newWidth,s.newHeight};
-    VkResult r=realCreateSwap(d,&info,a,out);
+    VkResult r=realCreateSwap[Device](d,&info,a,out);
     if(r!=VK_SUCCESS&&s.changed()){
         graphicsFailures++;graphicsError=-4;s.newWidth=s.width;s.newHeight=s.height;
-        r=realCreateSwap(d,p,a,out);info=*p;
+        r=realCreateSwap[Device](d,p,a,out);info=*p;
     }
     if(r==VK_SUCCESS){renderprobe::swap(*out,info);std::lock_guard<std::mutex> lock(graphicsMutex);rememberRender(renderSwaps,*out,s);graphicsWidth=s.newWidth;graphicsHeight=s.newHeight;if(s.changed())graphicsSwaps++;}
     return r;
 }
+template<bool Device=false>
 VkResult swapImagesHook(VkDevice d,VkSwapchainKHR h,uint32_t* n,VkImage* out){
-    VkResult r=realSwapImages(d,h,n,out);
+    VkResult r=realSwapImages[Device](d,h,n,out);
     if((r==VK_SUCCESS||r==VK_INCOMPLETE)&&out&&n)renderprobe::swapImageList(h,*n,out);
     if((r==VK_SUCCESS||r==VK_INCOMPLETE)&&out&&n){std::lock_guard<std::mutex> lock(graphicsMutex);auto it=renderSwaps.find(renderId(h));
         if(it!=renderSwaps.end())for(uint32_t i=0;i<*n;i++)rememberRender(renderImages,out[i],it->second);}
     return r;
 }
+template<bool Device=false>
 VkResult createImageHook(VkDevice d,const VkImageCreateInfo* p,const VkAllocationCallbacks* a,VkImage* out){
     auto c=graphicsConfiguration();auto info=*p;
     bool attachment=(p->usage&(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))!=0;
@@ -128,7 +131,7 @@ VkResult createImageHook(VkDevice d,const VkImageCreateInfo* p,const VkAllocatio
     if(attachment&&p->imageType==VK_IMAGE_TYPE_2D&&p->extent.depth==1&&p->arrayLayers==1)
         s=chooseRenderSize(s.width,s.height,true,c);
     info.extent.width=s.newWidth;info.extent.height=s.newHeight;
-    VkResult r=realCreateImage(d,&info,a,out);
+    VkResult r=realCreateImage[Device](d,&info,a,out);
     if(r==VK_SUCCESS){renderprobe::image(*out,info);std::lock_guard<std::mutex> lock(graphicsMutex);rememberRender(renderImages,*out,s);if(s.changed()){graphicsImages++;if(!mainRenderSize(s.width,s.height,c))graphicsEffectImages++;}
         static std::unordered_map<uint64_t,bool> observed;
         uint64_t key=(uint64_t(s.width)<<32)|s.height;
@@ -136,12 +139,14 @@ VkResult createImageHook(VkDevice d,const VkImageCreateInfo* p,const VkAllocatio
     else if(s.changed()){graphicsFailures++;graphicsError=-5;}
     return r;
 }
+template<bool Device=false>
 VkResult createViewHook(VkDevice d,const VkImageViewCreateInfo* p,const VkAllocationCallbacks* a,VkImageView* out){
-    VkResult r=realCreateView(d,p,a,out);
+    VkResult r=realCreateView[Device](d,p,a,out);
     if(r==VK_SUCCESS)renderprobe::view(*out,*p);
     if(r==VK_SUCCESS&&p->subresourceRange.baseMipLevel==0){std::lock_guard<std::mutex> lock(graphicsMutex);auto it=renderImages.find(renderId(p->image));if(it!=renderImages.end())rememberRender(renderViews,*out,it->second);}
     return r;
 }
+template<bool Device=false>
 VkResult createFrameHook(VkDevice d,const VkFramebufferCreateInfo* p,const VkAllocationCallbacks* a,VkFramebuffer* out){
     auto info=*p;RenderSize s{p->width,p->height,p->width,p->height};bool valid=p->attachmentCount>0&&p->attachmentCount<=32;
     {
@@ -156,7 +161,7 @@ VkResult createFrameHook(VkDevice d,const VkFramebufferCreateInfo* p,const VkAll
     }
     if(!valid){s.newWidth=s.width;s.newHeight=s.height;}
     info.width=s.newWidth;info.height=s.newHeight;
-    VkResult r=realCreateFrame(d,&info,a,out);
+    VkResult r=realCreateFrame[Device](d,&info,a,out);
     if(r==VK_SUCCESS){renderprobe::frame(*out,info);std::lock_guard<std::mutex> lock(graphicsMutex);rememberRender(renderFrames,*out,s);if(s.changed())graphicsFrames++;}
     else if(s.changed()){graphicsFailures++;graphicsError=-6;}
     return r;
@@ -167,31 +172,41 @@ VkRect2D scaleRenderRect(VkRect2D r,RenderSize s){
     r.extent.width=std::min(uint32_t(std::lround(r.extent.width*x)),s.newWidth-std::min(uint32_t(r.offset.x),s.newWidth));
     r.extent.height=std::min(uint32_t(std::lround(r.extent.height*y)),s.newHeight-std::min(uint32_t(r.offset.y),s.newHeight));return r;
 }
+template<bool Device=false>
 void beginPassHook(VkCommandBuffer cmd,const VkRenderPassBeginInfo* p,VkSubpassContents contents){
     auto info=*p;{
         std::lock_guard<std::mutex> lock(graphicsMutex);renderCommands.erase(renderId(cmd));auto it=renderFrames.find(renderId(p->framebuffer));
         if(it!=renderFrames.end()&&it->second.changed()){rememberRender(renderCommands,cmd,it->second);info.renderArea=scaleRenderRect(p->renderArea,it->second);graphicsAreas++;}
     }
-    realBeginPass(cmd,&info,contents);
+    realBeginPass[Device](cmd,&info,contents);
     renderprobe::beginPass(cmd,info);
 }
-void endPassHook(VkCommandBuffer c){realEndPass(c);renderprobe::endPass(c);std::lock_guard<std::mutex> lock(graphicsMutex);renderCommands.erase(renderId(c));}
+template<bool Device=false>
+void endPassHook(VkCommandBuffer c){realEndPass[Device](c);renderprobe::endPass(c);std::lock_guard<std::mutex> lock(graphicsMutex);renderCommands.erase(renderId(c));}
 RenderSize commandRenderSize(VkCommandBuffer cmd){std::lock_guard<std::mutex> lock(graphicsMutex);auto it=renderCommands.find(renderId(cmd));return it==renderCommands.end()?RenderSize{}:it->second;}
+template<bool Device=false>
 void viewportHook(VkCommandBuffer cmd,uint32_t first,uint32_t n,const VkViewport* p){
-    auto s=commandRenderSize(cmd);if(!s.width||!n||n>16){realViewport(cmd,first,n,p);renderprobe::viewport(cmd,first,n,p);return;}
+    auto s=commandRenderSize(cmd);if(!s.width||!n||n>16){realViewport[Device](cmd,first,n,p);renderprobe::viewport(cmd,first,n,p);return;}
     VkViewport copy[16];std::copy(p,p+n,copy);float x=float(s.newWidth)/s.width,y=float(s.newHeight)/s.height;
     for(uint32_t i=0;i<n;i++){copy[i].x*=x;copy[i].y*=y;copy[i].width*=x;copy[i].height*=y;}
-    realViewport(cmd,first,n,copy);renderprobe::viewport(cmd,first,n,copy);graphicsViews++;
+    realViewport[Device](cmd,first,n,copy);renderprobe::viewport(cmd,first,n,copy);graphicsViews++;
 }
+template<bool Device=false>
 void scissorHook(VkCommandBuffer cmd,uint32_t first,uint32_t n,const VkRect2D* p){
-    auto s=commandRenderSize(cmd);if(!s.width||!n||n>16){realScissor(cmd,first,n,p);renderprobe::scissor(cmd,first,n,p);return;}
-    VkRect2D copy[16];for(uint32_t i=0;i<n;i++)copy[i]=scaleRenderRect(p[i],s);realScissor(cmd,first,n,copy);renderprobe::scissor(cmd,first,n,copy);graphicsScissors++;
+    auto s=commandRenderSize(cmd);if(!s.width||!n||n>16){realScissor[Device](cmd,first,n,p);renderprobe::scissor(cmd,first,n,p);return;}
+    VkRect2D copy[16];for(uint32_t i=0;i<n;i++)copy[i]=scaleRenderRect(p[i],s);realScissor[Device](cmd,first,n,copy);renderprobe::scissor(cmd,first,n,copy);graphicsScissors++;
 }
-void destroyImageHook(VkDevice d,VkImage h,const VkAllocationCallbacks* a){realDestroyImage(d,h,a);renderprobe::destroyImage(h);std::lock_guard<std::mutex> lock(graphicsMutex);renderImages.erase(renderId(h));}
-void destroyViewHook(VkDevice d,VkImageView h,const VkAllocationCallbacks* a){realDestroyView(d,h,a);renderprobe::destroyView(h);std::lock_guard<std::mutex> lock(graphicsMutex);renderViews.erase(renderId(h));}
-void destroyFrameHook(VkDevice d,VkFramebuffer h,const VkAllocationCallbacks* a){realDestroyFrame(d,h,a);renderprobe::destroyFrame(h);std::lock_guard<std::mutex> lock(graphicsMutex);renderFrames.erase(renderId(h));}
-void destroySwapHook(VkDevice d,VkSwapchainKHR h,const VkAllocationCallbacks* a){realDestroySwap(d,h,a);std::lock_guard<std::mutex> lock(graphicsMutex);renderSwaps.erase(renderId(h));}
-VkResult resetCommandHook(VkCommandBuffer c,VkCommandBufferResetFlags f){VkResult r=realResetCommand(c,f);if(r==VK_SUCCESS){std::lock_guard<std::mutex> lock(graphicsMutex);renderCommands.erase(renderId(c));}return r;}
+template<bool Device=false>
+void destroyImageHook(VkDevice d,VkImage h,const VkAllocationCallbacks* a){realDestroyImage[Device](d,h,a);renderprobe::destroyImage(h);std::lock_guard<std::mutex> lock(graphicsMutex);renderImages.erase(renderId(h));}
+template<bool Device=false>
+void destroyViewHook(VkDevice d,VkImageView h,const VkAllocationCallbacks* a){realDestroyView[Device](d,h,a);renderprobe::destroyView(h);std::lock_guard<std::mutex> lock(graphicsMutex);renderViews.erase(renderId(h));}
+template<bool Device=false>
+void destroyFrameHook(VkDevice d,VkFramebuffer h,const VkAllocationCallbacks* a){realDestroyFrame[Device](d,h,a);renderprobe::destroyFrame(h);std::lock_guard<std::mutex> lock(graphicsMutex);renderFrames.erase(renderId(h));}
+template<bool Device=false>
+void destroySwapHook(VkDevice d,VkSwapchainKHR h,const VkAllocationCallbacks* a){realDestroySwap[Device](d,h,a);std::lock_guard<std::mutex> lock(graphicsMutex);renderSwaps.erase(renderId(h));}
+template<bool Device=false>
+VkResult resetCommandHook(VkCommandBuffer c,VkCommandBufferResetFlags f){VkResult r=realResetCommand[Device](c,f);if(r==VK_SUCCESS){std::lock_guard<std::mutex> lock(graphicsMutex);renderCommands.erase(renderId(c));}return r;}
+template<bool Device=false>
 void copyImageToBufferHook(VkCommandBuffer cmd,VkImage image,VkImageLayout layout,VkBuffer buffer,uint32_t count,const VkBufferImageCopy* regions){
     if(regions&&count<=32){
         std::lock_guard<std::mutex> lock(graphicsMutex);auto it=renderImages.find(renderId(image));
@@ -204,14 +219,26 @@ void copyImageToBufferHook(VkCommandBuffer cmd,VkImage image,VkImageLayout layou
             }
         }
     }
-    realCopyImageToBuffer(cmd,image,layout,buffer,count,regions);
+    realCopyImageToBuffer[Device](cmd,image,layout,buffer,count,regions);
 }
+template<bool Device>
 PFN_vkVoidFunction interceptRenderProc(const char* name,PFN_vkVoidFunction real){
     if(!name||!real||!graphicsVerified)return real;
     std::lock_guard<std::mutex> lock(graphicsMutex);
-    if(std::strcmp(name,"vkGetDeviceProcAddr")==0){realDeviceProc=(PFN_vkGetDeviceProcAddr)real;return (PFN_vkVoidFunction)deviceProcHook;}
-    // Vulkan dispatch pointers are published once for this game's single device.
-#define RENDER_PROC(N,F,S,B) if(std::strcmp(name,N)==0){if(real!=(PFN_vkVoidFunction)F){if(S&&(PFN_vkVoidFunction)S!=real){graphicsError=-7;return real;}S=(decltype(S))real;graphicsHooks.fetch_or(B);}return (PFN_vkVoidFunction)F;}
+    if(std::strcmp(name,"vkGetDeviceProcAddr")==0){
+        if(real==(PFN_vkVoidFunction)deviceProcHook)return real;
+        if(realDeviceProc&&(PFN_vkVoidFunction)realDeviceProc!=real){graphicsError=-7;return real;}
+        if(!realDeviceProc)realDeviceProc=(PFN_vkGetDeviceProcAddr)real;
+        return (PFN_vkVoidFunction)deviceProcHook;
+    }
+    // An instance trampoline and the device entry can legitimately differ.
+    // Never redirect an existing wrapper to a different implementation.
+#define RENDER_PROC(N,F,S,B) if(std::strcmp(name,N)==0){ \
+        if(real==(PFN_vkVoidFunction)F<false>||real==(PFN_vkVoidFunction)F<true>)return real; \
+        if(S[Device]&&(PFN_vkVoidFunction)S[Device]!=real){graphicsError=-7;return real;} \
+        if(!S[Device])S[Device]=reinterpret_cast<decltype(&F<Device>)>(real); \
+        graphicsHooks.fetch_or(B);return (PFN_vkVoidFunction)F<Device>; \
+    }
     RENDER_PROC("vkCreateSwapchainKHR",createSwapHook,realCreateSwap,1)
     RENDER_PROC("vkGetSwapchainImagesKHR",swapImagesHook,realSwapImages,2)
     RENDER_PROC("vkCreateImage",createImageHook,realCreateImage,4)
@@ -230,12 +257,12 @@ PFN_vkVoidFunction interceptRenderProc(const char* name,PFN_vkVoidFunction real)
 #undef RENDER_PROC
     return renderprobe::wrap(name,real);
 }
-PFN_vkVoidFunction instanceProcHook(VkInstance h,const char* n){return interceptRenderProc(n,realInstanceProc(h,n));}
-PFN_vkVoidFunction deviceProcHook(VkDevice h,const char* n){return interceptRenderProc(n,realDeviceProc(h,n));}
+PFN_vkVoidFunction instanceProcHook(VkInstance h,const char* n){return interceptRenderProc<false>(n,realInstanceProc(h,n));}
+PFN_vkVoidFunction deviceProcHook(VkDevice h,const char* n){return interceptRenderProc<true>(n,realDeviceProc(h,n));}
 uintptr_t gameVulkanInitializeHook(){
     // The game resolves its Vulkan table here. Replace its writable resolver
     // slot, without detouring Android's short/branch-sharing loader functions.
-    P slot=base.load()+0x1628e510;
+    P slot=base.load()+offsets().vulkanSlot;
     auto real=read<PFN_vkGetInstanceProcAddr>(slot);
     if(real&&real!=instanceProcHook){realInstanceProc=real;write<PFN_vkGetInstanceProcAddr>(slot,instanceProcHook);}
     else if(!real)graphicsError=-3;
@@ -246,9 +273,9 @@ void(*realRebuildScene)(void*,void*)=nullptr;
 void(*realPostProcessUpdate)(void*,void*)=nullptr;
 void(*realPrepareScene)(void*,void*)=nullptr;
 bool mainSceneLayer(P layer){
-    if(!classIs(layer,"PostProcessLayer")||read<uint8_t>(layer+0x18)||read<uint8_t>(layer+0xd1))return false;
-    P camera=read<P>(layer+0x260);
-    return classIs(camera,"Camera")&&camera==reinterpret_cast<P>(reinterpret_cast<void*(*)(void*)>(base.load()+profile::graphicsMainCamera)(nullptr));
+    if(!classIs(layer,"PostProcessLayer")||read<uint8_t>(layer+offsets().layerDisabled)||read<uint8_t>(layer+offsets().layerOffscreen))return false;
+    P camera=read<P>(layer+offsets().layerCamera);
+    return classIs(camera,"Camera")&&camera==reinterpret_cast<P>(reinterpret_cast<void*(*)(void*)>(base.load()+profile::active->graphicsMainCamera)(nullptr));
 }
 int sceneInputSize(int target,float gain){
     int input=static_cast<int>(std::ceil(double(target)/gain));
@@ -256,9 +283,9 @@ int sceneInputSize(int target,float gain){
     return input;
 }
 void recordSceneTarget(P layer){
-    P target=read<P>(layer+0xb8),native=read<P>(target+0x10);
+    P target=read<P>(layer+offsets().layerTarget),native=read<P>(target+offsets().nativeObject);
     if(!classIs(target,"RenderTexture")||!native)return;
-    int w=read<int>(native+0xe0),h=read<int>(native+0xe4);
+    int w=read<int>(native+offsets().targetWidth),h=read<int>(native+offsets().targetHeight);
     if(w>0&&h>0&&w<=8192&&h<=8192){graphicsSceneWidth=w;graphicsSceneHeight=h;}
 }
 void rebuildSceneHook(void* object,void* method){
@@ -266,21 +293,21 @@ void rebuildSceneHook(void* object,void* method){
     if(c.path!=2){realRebuildScene(object,method);return;}
     bool main=mainSceneLayer(layer);
     int oldW=0,oldH=0;bool adjusted=false;
-    float gain=read<uint8_t>(layer+0x160)?read<float>(layer+0x168):1.f;
+    float gain=read<uint8_t>(layer+offsets().layerUpscale)?read<float>(layer+offsets().layerGain):1.f;
     if(main){
-        float nativeScale=read<float>(layer+0x88);renderGameScale=nativeScale*gain;
+        float nativeScale=read<float>(layer+offsets().layerScale);renderGameScale=nativeScale*gain;
         if(c.active&&c.resolution&&std::isfinite(gain)&&gain>=.1f&&gain<=4){
-            oldW=read<int>(layer+0x94);oldH=read<int>(layer+0x98);
-            write<int>(layer+0x94,sceneInputSize(c.width,gain));write<int>(layer+0x98,sceneInputSize(c.height,gain));adjusted=true;
+            oldW=read<int>(layer+offsets().layerWidth);oldH=read<int>(layer+offsets().layerHeight);
+            write<int>(layer+offsets().layerWidth,sceneInputSize(c.width,gain));write<int>(layer+offsets().layerHeight,sceneInputSize(c.height,gain));adjusted=true;
         }
     }
     realRebuildScene(object,method);
-    if(adjusted){write<int>(layer+0x94,oldW);write<int>(layer+0x98,oldH);renderScaleCalls++;}
+    if(adjusted){write<int>(layer+offsets().layerWidth,oldW);write<int>(layer+offsets().layerHeight,oldH);renderScaleCalls++;}
     if(main){
         recordSceneTarget(layer);int w=0,h=0;engineOutputSize(base.load(),w,h);
         renderAppliedScale=w?float(graphicsSceneWidth.load())/w:-1;
         if(adjusted){renderScaleStatus=std::abs(graphicsSceneWidth.load()-c.width)<=2&&std::abs(graphicsSceneHeight.load()-c.height)<=2?1:-2;
-            __android_log_print(ANDROID_LOG_INFO,"vovotool","Engine scene target %dx%d, output %dx%d, native scale %.5f FSR %.5f",graphicsSceneWidth.load(),graphicsSceneHeight.load(),w,h,read<float>(layer+0x88),gain);}
+            __android_log_print(ANDROID_LOG_INFO,"vovotool","Engine scene target %dx%d, output %dx%d, native scale %.5f FSR %.5f",graphicsSceneWidth.load(),graphicsSceneHeight.load(),w,h,read<float>(layer+offsets().layerScale),gain);}
     }
 }
 void updateGraphics(P b);
@@ -295,7 +322,7 @@ void postProcessUpdateHook(void* object,void* method){
         recordSceneTarget(layer);
         if(c.active&&c.resolution&&nowMs()-lastRequest>1000&&
            (std::abs(graphicsSceneWidth.load()-c.width)>2||std::abs(graphicsSceneHeight.load()-c.height)>2)){
-            write<uint8_t>(layer+0x85,1);lastRequest=nowMs();
+            write<uint8_t>(layer+offsets().layerRefresh,1);lastRequest=nowMs();
         }
     }
     realPostProcessUpdate(object,method);
@@ -305,13 +332,13 @@ void prepareSceneHook(void* object,void* context){
     bool adjusted=c.path==2&&graphicsVerified&&c.active&&c.resolution&&mainSceneLayer(layer);
     int oldW=0,oldH=0;float oldScale=1,oldRatio=1;
     if(adjusted){
-        oldW=read<int>(layer+0x94);oldH=read<int>(layer+0x98);oldScale=read<float>(layer+0x88);oldRatio=read<float>(layer+0x8c);
-        int w=read<int>(layer+0xb0),h=read<int>(layer+0xb4);
-        write<int>(layer+0x94,c.width);write<int>(layer+0x98,c.height);
-        if(w>0&&h>0){float scale=float(c.height)/h;write<float>(layer+0x88,scale);write<float>(layer+0x8c,(float(c.width)/w)/scale);}
+        oldW=read<int>(layer+offsets().layerWidth);oldH=read<int>(layer+offsets().layerHeight);oldScale=read<float>(layer+offsets().layerScale);oldRatio=read<float>(layer+offsets().layerRatio);
+        int w=read<int>(layer+offsets().layerOutputWidth),h=read<int>(layer+offsets().layerOutputHeight);
+        write<int>(layer+offsets().layerWidth,c.width);write<int>(layer+offsets().layerHeight,c.height);
+        if(w>0&&h>0){float scale=float(c.height)/h;write<float>(layer+offsets().layerScale,scale);write<float>(layer+offsets().layerRatio,(float(c.width)/w)/scale);}
     }
     realPrepareScene(object,context);
-    if(adjusted){write<int>(layer+0x94,oldW);write<int>(layer+0x98,oldH);write<float>(layer+0x88,oldScale);write<float>(layer+0x8c,oldRatio);}
+    if(adjusted){write<int>(layer+offsets().layerWidth,oldW);write<int>(layer+offsets().layerHeight,oldH);write<float>(layer+offsets().layerScale,oldScale);write<float>(layer+offsets().layerRatio,oldRatio);}
 }
 float vegetationValue(const char* name,float v,int percentage){
     if(!std::isfinite(v)||v<0||percentage>=100)return v;
@@ -325,8 +352,8 @@ float vegetationValue(const char* name,float v,int percentage){
 }
 bool qualityFloatHook(void* name,float v){
     auto c=graphicsConfiguration();float out=v;
-    int length=read<int>(reinterpret_cast<P>(name)+0x10,-1);char key[97]{};char16_t raw[96]{};
-    if(graphicsVerified&&c.active&&length>0&&length<=96&&readMemory(reinterpret_cast<P>(name)+0x14,raw,length*2)){
+    int length=read<int>(reinterpret_cast<P>(name)+offsets().stringLength,-1);char key[97]{};char16_t raw[96]{};
+    if(graphicsVerified&&c.active&&length>0&&length<=96&&readMemory(reinterpret_cast<P>(name)+offsets().stringData,raw,length*2)){
         bool ascii=true;for(int i=0;i<length;i++){if(raw[i]>127){ascii=false;break;}key[i]=char(raw[i]);}
         if(ascii)out=vegetationValue(key,v,c.vegetation);
     }
@@ -341,10 +368,10 @@ void screenResolutionHook(int w,int h,bool fullscreen,int refresh){
 void updateGraphics(P b){
     auto c=graphicsConfiguration();
     if(!graphicsVerified)return;
-    int current=read<int>(b+0x15b69154);
+    int current=read<int>(b+offsets().fpsSlot);
     // The native setter is only three instructions; a 16-byte inline hook
     // would overwrite the adjacent function. Mirror its validated store.
-    if(c.active&&c.fps&&current!=c.fps){write<int>(b+0x15b69154,c.fps);current=c.fps;}
+    if(c.active&&c.fps&&current!=c.fps){write<int>(b+offsets().fpsSlot,c.fps);current=c.fps;}
     graphicsFps=current;
     int w=0,h=0;engineOutputSize(b,w,h);
     if(c.active&&c.resolution&&c.path==3&&realSetResolution&&w>0&&h>0){
@@ -357,13 +384,13 @@ void updateGraphics(P b){
 }
 void installGraphics(P address){
     if(!photoReady){graphicsError=-9;return;}
-    for(const auto& pin:profile::graphicsPins){unsigned char bytes[16]{};
+    for(const auto& pin:profile::active->graphicsPins){unsigned char bytes[16]{};
         if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)!=0){graphicsError=-1;return;}}
-    if(hookFunction((void*)(address+profile::graphicsQualityFloat),(void*)qualityFloatHook,(void**)&realQualityFloat)!=0){graphicsError=-2;return;}
-    if(hookFunction((void*)(address+profile::graphicsVulkanInitialize),(void*)gameVulkanInitializeHook,(void**)&realVulkanInitialize)!=0){graphicsError=-3;return;}
-    if(hookFunction((void*)(address+profile::graphicsSetResolution),(void*)screenResolutionHook,(void**)&realSetResolution)!=0){graphicsError=-10;return;}
-    if(hookFunction((void*)(address+profile::graphicsRebuildScene),(void*)rebuildSceneHook,(void**)&realRebuildScene)!=0||
-       hookFunction((void*)(address+profile::graphicsPostProcessUpdate),(void*)postProcessUpdateHook,(void**)&realPostProcessUpdate)!=0||
-       hookFunction((void*)(address+profile::graphicsPrepareScene),(void*)prepareSceneHook,(void**)&realPrepareScene)!=0){graphicsError=-8;return;}
+    if(hookFunction((void*)(address+profile::active->graphicsQualityFloat),(void*)qualityFloatHook,(void**)&realQualityFloat)!=0){graphicsError=-2;return;}
+    if(hookFunction((void*)(address+profile::active->graphicsVulkanInitialize),(void*)gameVulkanInitializeHook,(void**)&realVulkanInitialize)!=0){graphicsError=-3;return;}
+    if(hookFunction((void*)(address+profile::active->graphicsSetResolution),(void*)screenResolutionHook,(void**)&realSetResolution)!=0){graphicsError=-10;return;}
+    if(hookFunction((void*)(address+profile::active->graphicsRebuildScene),(void*)rebuildSceneHook,(void**)&realRebuildScene)!=0||
+       hookFunction((void*)(address+profile::active->graphicsPostProcessUpdate),(void*)postProcessUpdateHook,(void**)&realPostProcessUpdate)!=0||
+       hookFunction((void*)(address+profile::active->graphicsPrepareScene),(void*)prepareSceneHook,(void**)&realPrepareScene)!=0){graphicsError=-8;return;}
     graphicsVerified=true;
 }

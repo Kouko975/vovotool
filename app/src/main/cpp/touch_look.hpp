@@ -15,25 +15,25 @@ bool correctNormalTouch(bool pcWorld,bool recentTouch,bool normalCamera,float& y
 void touchRotateHook(void* self,float x,float y,void* method){
     touchLookCalls++;
     const bool pcWorld=touchLookStatus==1&&enabled&&applied&&windowFocused&&cursor==-1&&
-        read<int>(input+0x164)==2&&classIs((P)self,"MonoInputEasyTouch_H4");
+        read<int>(input+offsets().inputMode)==2&&classIs((P)self,"MonoInputEasyTouch_H4");
     if(pcWorld&&nowMs()<touchLookUntil){
-        const P root=read<P>(base.load()+profile::singletonRoot);
-        const P cameraManager=read<P>(root+0x9200);
-        const P camera=classIs(cameraManager,"IGCKGGHDHKB")?read<P>(cameraManager+0x48):0;
-        const P controller=classIs(camera,"FHCMIBMLCDE")?read<P>(camera+0x528):0;
-        const P state=classIs(controller,"HHIKNMLNICD")?read<P>(controller+0xcf8):0;
+        const P root=read<P>(base.load()+profile::active->singletonRoot);
+        const P cameraManager=read<P>(root+offsets().rootCamera);
+        const P camera=classIs(cameraManager,gameClasses().cameraManager)?read<P>(cameraManager+offsets().cameraWorld):0;
+        const P controller=classIs(camera,gameClasses().world)?read<P>(camera+offsets().worldCamera):0;
+        const P state=classIs(controller,gameClasses().camera)?read<P>(controller+offsets().cameraState):0;
         // Select the normal controller implementation, across worlds/domains.
         // Aiming and other camera implementations retain their native input.
-        const bool normal=classIs(state,"PEGECPHAPNC")&&classIs(read<P>(state+0x1a0),"FNGDMBOADBN");
+        const bool normal=classIs(state,gameClasses().cameraState)&&classIs(read<P>(state+offsets().stateMode),gameClasses().normalMode);
         if(correctNormalTouch(pcWorld,true,normal,y))touchLookCorrections++;
     }
     originalTouchRotate(self,x,y,method);
 }
 void installTouchLook(P address){
     unsigned char bytes[16]{};
-    if(!readMemory(address+profile::touchRotate,bytes,16)||
-       std::memcmp(bytes,profile::touchPins[0].bytes,16)){touchLookStatus=-1;return;}
-    if(hookFunction((void*)(address+profile::touchRotate),(void*)touchRotateHook,(void**)&originalTouchRotate)){
+    if(!readMemory(address+profile::active->touchRotate,bytes,16)||
+       std::memcmp(bytes,profile::active->touchPins[0].bytes,16)){touchLookStatus=-1;return;}
+    if(hookFunction((void*)(address+profile::active->touchRotate),(void*)touchRotateHook,(void**)&originalTouchRotate)){
         touchLookStatus=-2;return;
     }
     touchLookStatus=1;

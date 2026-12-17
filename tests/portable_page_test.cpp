@@ -18,18 +18,18 @@ bool classIs(P p,const char* name){
     return (p==0x400&&!std::strcmp(name,"Stack`1"))||(p==0x900&&!std::strcmp(name,page));
 }
 bool open(void* action,void* area){assert(!action&&!area);return true;}
-namespace profile {
-constexpr P stringFromUtf16=0,openPageByName=0;
-const P openExpedition=(P)&open;
-}
+#include "profile.hpp"
 #include "crafting.hpp"
 #include "expedition.hpp"
 
 int main(){
+    auto mock=profile::cn;
+    mock.openExpedition=(P)&open;
+    profile::active=&mock;
     put<P>(manager+0x190,0x400);put<P>(0x418,0x500);put<int>(0x420,2);
     put<int>(0x424,500); // stack version exceeds capacity
     put<int>(0x518,8);put<P>(0x528,0x700);put<P>(0x7e0,0x900);
-    assert(topUiContext()==0x700);
+    assert(topUiContext()==0x700&&effectiveCursor(-1)==1000&&effectiveCursor(1000)==1000);
     expeditionEnabled=true;requestExpedition();updateExpedition(0);
     assert(expeditionStatus==2);
     page="MonoExplorationDetail";updateExpedition(0);assert(expeditionStatus==2);
@@ -38,5 +38,12 @@ int main(){
     page="MonoSynthesisPage";assert(contextPageIs(topUiContext(),u"SynthesisPage"));
     page="MonoSynthesisDetail";assert(!contextPageIs(topUiContext(),u"SynthesisPage"));
     put<int>(0x420,9);assert(!topUiContext());
+    assert(effectiveCursor(-1)==-1);
+    profile::active=&profile::global;
+    put<P>(manager+0x40,0x400);put<P>(0x410,0x500);put<int>(0x424,2);put<P>(0x890,0x900);
+    page="MonoInLevelMainPage";
+    assert(contextPageIs(topUiContext(),u"InLevelMainPage")&&effectiveCursor(-1)==1000);
+    put<int>(0x424,1);
+    assert(effectiveCursor(-1)==-1);
     puts("PASS: 7.3 UI stack, exact page components and expedition confirmation");
 }

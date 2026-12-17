@@ -24,10 +24,10 @@ int64_t uidLastUpdate=0;
 bool readManagedText(P object,std::u16string& text){
     if(!object){text.clear();return true;}
     if(!classIs(object,"String"))return false;
-    int length=read<int>(object+0x10,-1);
+    int length=read<int>(object+offsets().stringLength,-1);
     if(length<0||length>64)return false;
     char16_t characters[65]{};
-    if(length&&!readMemory(object+0x14,characters,length*sizeof(char16_t)))return false;
+    if(length&&!readMemory(object+offsets().stringData,characters,length*sizeof(char16_t)))return false;
     text.assign(characters,length);return true;
 }
 bool looksLikeUid(const std::u16string& text){
@@ -42,26 +42,26 @@ bool looksLikeUid(const std::u16string& text){
     return true;
 }
 bool validUidTarget(const UidTarget& target){
-    return target.identity&&classIs(target.object,"Text")&&read<P>(target.object+0x10)==target.identity;
+    return target.identity&&classIs(target.object,"Text")&&read<P>(target.object+offsets().nativeObject)==target.identity;
 }
 UidTarget* findUidTarget(P object){
     for(auto& target:uidTargets)if(target.object==object&&validUidTarget(target))return &target;
     return nullptr;
 }
 bool validUidGroup(const UidTarget& target){
-    return target.groupIdentity&&classIs(target.group,"GameObject")&&read<P>(target.group+0x10)==target.groupIdentity;
+    return target.groupIdentity&&classIs(target.group,"GameObject")&&read<P>(target.group+offsets().nativeObject)==target.groupIdentity;
 }
 P resolveUidGroup(P object,P b){
     using Getter=P(*)(void*,void*);
-    const auto componentObject=reinterpret_cast<Getter>(b+profile::componentGameObject);
-    const auto componentTransform=reinterpret_cast<Getter>(b+profile::componentTransform);
-    const auto nameGetter=reinterpret_cast<Getter>(b+profile::objectName);
-    const auto parentGetter=reinterpret_cast<Getter>(b+profile::transformParent);
+    const auto componentObject=reinterpret_cast<Getter>(b+profile::active->componentGameObject);
+    const auto componentTransform=reinterpret_cast<Getter>(b+profile::active->componentTransform);
+    const auto nameGetter=reinterpret_cast<Getter>(b+profile::active->objectName);
+    const auto parentGetter=reinterpret_cast<Getter>(b+profile::active->transformParent);
     constexpr const char16_t* path[]={u"PlayerID",u"Layout",u"UID",u"GrpPlayerCard",u"Right",u"GrpProfile",u"PlayerProfilePage",u"Pages",u"Canvas"};
     P transform=componentTransform(reinterpret_cast<void*>(object),nullptr);
     P groupTransform=0;
     for(size_t depth=0;depth<sizeof(path)/sizeof(path[0]);depth++){
-        if(!(classIs(transform,"RectTransform")||classIs(transform,"Transform"))||!read<P>(transform+0x10))return 0;
+        if(!(classIs(transform,"RectTransform")||classIs(transform,"Transform"))||!read<P>(transform+offsets().nativeObject))return 0;
         std::u16string name;
         if(!readManagedText(nameGetter(reinterpret_cast<void*>(transform),nullptr),name)||name!=path[depth])return 0;
         if(depth==2)groupTransform=transform;
@@ -70,28 +70,28 @@ P resolveUidGroup(P object,P b){
     return componentObject(reinterpret_cast<void*>(groupTransform),nullptr);
 }
 bool discoverUid(P object,P value){
-    if(!classIs(object,"Text")||!read<P>(object+0x10))return false;
+    if(!classIs(object,"Text")||!read<P>(object+offsets().nativeObject))return false;
     std::u16string source;
     if(!readManagedText(value,source)||!looksLikeUid(source))return false;
     const P b=base.load();if(!b)return false;
-    auto nameGetter=reinterpret_cast<void*(*)(void*,void*)>(b+profile::objectName);
+    auto nameGetter=reinterpret_cast<void*(*)(void*,void*)>(b+profile::active->objectName);
     P name=reinterpret_cast<P>(nameGetter(reinterpret_cast<void*>(object),nullptr));
     std::u16string actualName;
     if(!readManagedText(name,actualName)||(actualName!=u"TxtUID"&&actualName!=u"PlayerID"))return false;
     const P group=actualName==u"PlayerID"?resolveUidGroup(object,b):0;
     // PlayerID is only a discovery anchor. Refuse an unverified parent path
     // rather than rewriting its text as a separate fallback.
-    if(actualName==u"PlayerID"&&(!classIs(group,"GameObject")||!read<P>(group+0x10)))return false;
+    if(actualName==u"PlayerID"&&(!classIs(group,"GameObject")||!read<P>(group+offsets().nativeObject)))return false;
     std::lock_guard<std::recursive_mutex> guard(uidMutex);
     if(findUidTarget(object))return true;
     for(auto& target:uidTargets){
         if(validUidTarget(target)||validUidGroup(target))continue;
-        target=UidTarget{};target.object=object;target.identity=read<P>(object+0x10);
+        target=UidTarget{};target.object=object;target.identity=read<P>(object+offsets().nativeObject);
         if(actualName==u"TxtUID")target.baseline=source;
-        if(classIs(group,"GameObject")&&read<P>(group+0x10)){
+        if(classIs(group,"GameObject")&&read<P>(group+offsets().nativeObject)){
             target.groupOnly=true;
-            target.group=group;target.groupIdentity=read<P>(group+0x10);
-            auto activeSelf=reinterpret_cast<bool(*)(void*,void*)>(b+profile::objectActiveSelf);
+            target.group=group;target.groupIdentity=read<P>(group+offsets().nativeObject);
+            auto activeSelf=reinterpret_cast<bool(*)(void*,void*)>(b+profile::active->objectActiveSelf);
             target.groupOriginalActive=activeSelf(reinterpret_cast<void*>(group),nullptr);
             log("Paimon UID frame group verified");
         }
@@ -118,19 +118,19 @@ void summarizeUidVisibility(bool hide){
 bool applyUidVisibility(UidTarget& target,P b,bool hide){
     if(target.aborted)return false;
     std::u16string observed;
-    if(!readManagedText(read<P>(target.object+0xd8),observed)){target.aborted=true;return false;}
+    if(!readManagedText(read<P>(target.object+offsets().uidText),observed)){target.aborted=true;return false;}
     if(hide){
         if(!observed.empty()){
             target.baseline=observed;target.dirty=true;
             originalUidText(reinterpret_cast<void*>(target.object),nullptr,nullptr);uidWrites++;
         }
-        if(!readManagedText(read<P>(target.object+0xd8),observed)||!observed.empty())target.aborted=true;
+        if(!readManagedText(read<P>(target.object+offsets().uidText),observed)||!observed.empty())target.aborted=true;
     }else if(target.dirty){
-        auto makeString=reinterpret_cast<void*(*)(void*,const char16_t*,void*)>(b+profile::stringFromUtf16);
+        auto makeString=reinterpret_cast<void*(*)(void*,const char16_t*,void*)>(b+profile::active->stringFromUtf16);
         void* restored=makeString(nullptr,target.baseline.c_str(),nullptr);
         if(!restored){target.aborted=true;return false;}
         originalUidText(reinterpret_cast<void*>(target.object),restored,nullptr);uidWrites++;
-        if(!readManagedText(read<P>(target.object+0xd8),observed)||observed!=target.baseline)target.aborted=true;
+        if(!readManagedText(read<P>(target.object+offsets().uidText),observed)||observed!=target.baseline)target.aborted=true;
         else {target.dirty=false;uidStatus=3;}
     }
     return !target.aborted;
@@ -139,8 +139,8 @@ void updateUidGroup(UidTarget& target,P b,bool hide){
     if(!validUidGroup(target)){
         target.group=target.groupIdentity=0;target.groupDirty=false;target.groupAborted=false;return;
     }
-    auto activeSelf=reinterpret_cast<bool(*)(void*,void*)>(b+profile::objectActiveSelf);
-    auto setActive=reinterpret_cast<void(*)(void*,bool,void*)>(b+profile::objectSetActive);
+    auto activeSelf=reinterpret_cast<bool(*)(void*,void*)>(b+profile::active->objectActiveSelf);
+    auto setActive=reinterpret_cast<void(*)(void*,bool,void*)>(b+profile::active->objectSetActive);
     void* group=reinterpret_cast<void*>(target.group);
     const bool active=activeSelf(group,nullptr);
     if(hide&&!target.groupAborted){
@@ -186,7 +186,7 @@ void uidTextHook(void* self,void* value,void* method){
         if(auto* target=findUidTarget(object)){
             if(hide){
                 std::u16string observed;
-                if(!readManagedText(read<P>(object+0xd8),observed)||!observed.empty())target->aborted=true;
+                if(!readManagedText(read<P>(object+offsets().uidText),observed)||!observed.empty())target->aborted=true;
                 uidWrites++;
             }
         }
@@ -198,7 +198,7 @@ void uidMeshHook(void* self,void* helper,void* method){
     const P object=reinterpret_cast<P>(self);
     bool known=false;
     {std::lock_guard<std::recursive_mutex> guard(uidMutex);known=findUidTarget(object)!=nullptr;}
-    if(!known)known=discoverUid(object,read<P>(object+0xd8));
+    if(!known)known=discoverUid(object,read<P>(object+offsets().uidText));
     if(known){
         std::lock_guard<std::recursive_mutex> guard(uidMutex);
         const bool hide=uidRequested;
@@ -208,12 +208,12 @@ void uidMeshHook(void* self,void* helper,void* method){
     originalTextMesh(self,helper,method);
 }
 void installUid(P address){
-    for(const auto& pin:profile::uidPins){
+    for(const auto& pin:profile::active->uidPins){
         unsigned char bytes[16]{};
         if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)!=0){uidStatus=-1;return;}
     }
-    if(hookFunction((void*)(address+profile::uidTextSetter),(void*)uidTextHook,(void**)&originalUidText)!=0||
-       hookFunction((void*)(address+profile::textPopulateMesh),(void*)uidMeshHook,(void**)&originalTextMesh)!=0){
+    if(hookFunction((void*)(address+profile::active->uidTextSetter),(void*)uidTextHook,(void**)&originalUidText)!=0||
+       hookFunction((void*)(address+profile::active->textPopulateMesh),(void*)uidMeshHook,(void**)&originalTextMesh)!=0){
         uidStatus=-2;return;
     }
     uidStatus=1;

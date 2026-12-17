@@ -18,15 +18,15 @@ void(*originalLookVertical)(void*,int,bool,void*)=nullptr;
 void(*originalLookSpeed)(void*,float,void*)=nullptr;
 float(*lookAxisSetting)(void*,bool,bool,void*)=nullptr;
 bool correctLookFactors(P target,int writer){
-    if(!lookVerified||!enabled||!applied||target!=input||!classIs(target,"OGFHCKBNINB")||read<int>(target+0x164)!=2)return false;
+    if(!lookVerified||!enabled||!applied||target!=input||!classIs(target,gameClasses().input)||read<int>(target+offsets().inputMode)!=2)return false;
     LookFactors out;
-    if(!pixelLookFactors(read<float>(target+0x140),lookAxisSetting((void*)target,false,false,nullptr),
+    if(!pixelLookFactors(read<float>(target+offsets().lookSpeed),lookAxisSetting((void*)target,false,false,nullptr),
                          lookAxisSetting((void*)target,false,true,nullptr),out)){lookStatus=-3;return false;}
-    float source[2]{},cache[2]{};readMemory(target+0x18c,source,sizeof(source));readMemory(target+0x184,cache,sizeof(cache));
+    float source[2]{},cache[2]{};readMemory(target+offsets().lookSourceX,source,sizeof(source));readMemory(target+offsets().lookCacheX,cache,sizeof(cache));
     lookOwner=target;lookWriter=writer;
     if(source[0]!=out.source||source[1]!=out.source||cache[0]!=out.x||cache[1]!=out.y){
-        write<float>(target+0x18c,out.source);write<float>(target+0x190,out.source);
-        write<float>(target+0x184,out.x);write<float>(target+0x188,out.y);lookFixes++;
+        write<float>(target+offsets().lookSourceX,out.source);write<float>(target+offsets().lookSourceY,out.source);
+        write<float>(target+offsets().lookCacheX,out.x);write<float>(target+offsets().lookCacheY,out.y);lookFixes++;
         __android_log_print(ANDROID_LOG_INFO,"vovotool","Look pixel basis restored after writer %d: source %.7g/%.7g -> %.7g, cache %.7g/%.7g -> %.7g/%.7g",writer,source[0],source[1],out.source,cache[0],cache[1],out.x,out.y);
     }
     lookStatus=2;return true;
@@ -36,17 +36,17 @@ void lookHorizontalHook(void* self,int value,bool save,void* method){originalLoo
 void lookVerticalHook(void* self,int value,bool save,void* method){originalLookVertical(self,value,save,method);if((P)self==input){lookRecalculations++;correctLookFactors((P)self,3);}}
 void lookSpeedHook(void* self,float value,void* method){originalLookSpeed(self,value,method);if((P)self==input){lookRecalculations++;correctLookFactors((P)self,4);}}
 void updateLookFactors(){
-    if(!lookVerified||!enabled||!applied||read<int>(input+0x164)!=2)return;
+    if(!lookVerified||!enabled||!applied||read<int>(input+offsets().inputMode)!=2)return;
     if(lookRefreshRequested.exchange(false))lookRefreshHook((void*)input,nullptr);
     else if(lookOwner!=input)correctLookFactors(input,0);
 }
 void restoreLookFactors(){if(lookVerified&&originalLookRefresh){originalLookRefresh((void*)input,nullptr);lookOwner=0;lookStatus=1;}}
 void installLookFactors(P address){
-    for(const auto& pin:profile::lookPins){unsigned char bytes[16]{};if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)){lookStatus=-1;return;}}
-    lookAxisSetting=(decltype(lookAxisSetting))(address+profile::lookAxisSetting);
-    if(hookFunction((void*)(address+profile::lookRefresh),(void*)lookRefreshHook,(void**)&originalLookRefresh)||
-       hookFunction((void*)(address+profile::lookHorizontal),(void*)lookHorizontalHook,(void**)&originalLookHorizontal)||
-       hookFunction((void*)(address+profile::lookVertical),(void*)lookVerticalHook,(void**)&originalLookVertical)||
-       hookFunction((void*)(address+profile::lookSpeed),(void*)lookSpeedHook,(void**)&originalLookSpeed)){lookStatus=-2;return;}
+    for(const auto& pin:profile::active->lookPins){unsigned char bytes[16]{};if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)){lookStatus=-1;return;}}
+    lookAxisSetting=(decltype(lookAxisSetting))(address+profile::active->lookAxisSetting);
+    if(hookFunction((void*)(address+profile::active->lookRefresh),(void*)lookRefreshHook,(void**)&originalLookRefresh)||
+       hookFunction((void*)(address+profile::active->lookHorizontal),(void*)lookHorizontalHook,(void**)&originalLookHorizontal)||
+       hookFunction((void*)(address+profile::active->lookVertical),(void*)lookVerticalHook,(void**)&originalLookVertical)||
+       hookFunction((void*)(address+profile::active->lookSpeed),(void*)lookSpeedHook,(void**)&originalLookSpeed)){lookStatus=-2;return;}
     lookVerified=true;lookStatus=1;
 }

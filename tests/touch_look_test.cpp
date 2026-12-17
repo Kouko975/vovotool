@@ -22,7 +22,7 @@ bool classIs(P p,const char* n){
     return false;
 }
 int64_t nowMs(){return 100;}
-namespace profile {struct Pin {P rva;unsigned char bytes[16];};constexpr P singletonRoot=0x4000,touchRotate=0;constexpr Pin touchPins[]={{0,{}}};}
+#include "profile.hpp"
 int(*hookFunction)(void*,void*,void**)=nullptr;
 #include "touch_look.hpp"
 float lastX=0,lastY=0;int calls=0;
@@ -30,7 +30,10 @@ void original(void*,float x,float y,void*){lastX=x;lastY=y;calls++;}
 bool near(float a,float b){return std::abs(a-b)<.0001f;}
 void run(){touchRotateHook((void*)0x200,.25f,.125f,nullptr);assert(lastX==.25f);}
 int main(){
-    put<int>(input+0x164,2);put<P>(profile::singletonRoot,0x6000);put<P>(0x6000+0x9200,0x400);
+    auto mock=profile::cn;
+    mock.singletonRoot=0x4000;
+    profile::active=&mock;
+    put<int>(input+0x164,2);put<P>(profile::active->singletonRoot,0x6000);put<P>(0x6000+0x9200,0x400);
     put<P>(0x400+0x48,0x500);put<P>(0x500+0x528,0x1000);put<P>(0x1000+0xcf8,0x2000);put<P>(0x2000+0x1a0,0x3000);
     originalTouchRotate=original;touchLookStatus=1;touchLookUntil=200;
     run();assert(near(lastY,.125f*normalTouchVerticalGain)&&touchLookCorrections==1);

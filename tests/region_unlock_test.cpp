@@ -21,11 +21,7 @@ template<class T>T read(P p,T fallback={}){T value;return readMemory(p,&value,si
 template<class T>void write(P p,T value){for(size_t i=0;i<sizeof(value);i++)memory[p+i]=reinterpret_cast<unsigned char*>(&value)[i];}
 bool classIs(P p,const char* name){return classes.count(p)&&classes[p]==name;}
 void setter(void*,uint32_t,bool,void*);
-namespace profile {
-struct Pin{P rva;unsigned char bytes[16];};
-constexpr Pin regionUnlockPins[]={{0x100,{}}};
-constexpr P singletonRoot=0x200,regionUnlockSetLocal=0x100;
-}
+#include "profile.hpp"
 #include "region_unlock.hpp"
 int calls=0;bool accept=true;
 void setter(void* owner,uint32_t id,bool active,void* method){
@@ -35,9 +31,14 @@ void setter(void* owner,uint32_t id,bool active,void* method){
     if(accept)for(int n=0;n<3;n++)if(regionUnlockIds[n]==id)write<uint8_t>(0x502c+n*16,1);
 }
 int main(){
-    const P b=reinterpret_cast<P>(setter)-profile::regionUnlockSetLocal;
+    auto mock=profile::cn;
+    mock.singletonRoot=0x200;
+    mock.regionUnlockSetLocal=0x100;
+    for(auto& pin:mock.regionUnlockPins)pin={0x100,{}};
+    profile::active=&mock;
+    const P b=reinterpret_cast<P>(setter)-profile::active->regionUnlockSetLocal;
     for(int i=0;i<16;i++)memory[b+0x100+i]=0;
-    write<P>(b+profile::singletonRoot,0x1000);write<P>(0xa390,0x2000);write<P>(0x20e8,0x3000);
+    write<P>(b+profile::active->singletonRoot,0x1000);write<P>(0xa390,0x2000);write<P>(0x20e8,0x3000);
     classes={{0x2000,"EHHKFENGJFD"},{0x3000,"LMNNHNPHDGN"}};
     write<P>(0x3010,0x4000);write<P>(0x4020,0x5000);
     write<int>(0x4044,1579);write<int>(0x4040,3);write<int>(0x5018,3); // relogin: version exceeds capacity

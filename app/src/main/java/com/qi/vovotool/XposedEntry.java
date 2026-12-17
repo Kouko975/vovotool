@@ -22,14 +22,16 @@ public final class XposedEntry implements IXposedHookLoadPackage {
             else XposedBridge.log("vovotool: system frame rate hook skipped on non-HyperOS");
             return;
         }
-        if(!Settings.GAME.equals(load.packageName) || !Settings.GAME.equals(load.processName))return;
+        if(!Settings.isGame(load.packageName) || !load.packageName.equals(load.processName))return;
         XposedHelpers.findAndHookMethod(Application.class,"attach",Context.class,new XC_MethodHook(){
             @Override protected void afterHookedMethod(MethodHookParam param) {
                 if(installed)return;
                 Context context=(Context)param.args[0];
                 try {
-                    PackageInfo info=context.getPackageManager().getPackageInfo(Settings.GAME,0);
-                    NativeBridge.load(context);GameConfiguration.load(context);installJavaHooks(context.getClassLoader());QrLoginBridge.install(context.getClassLoader());installed=true;
+                    PackageInfo info=context.getPackageManager().getPackageInfo(load.packageName,0);
+                    NativeBridge.load(context);GameConfiguration.load(context);installJavaHooks(context.getClassLoader());
+                    if(Settings.GAME.equals(load.packageName))QrLoginBridge.install(context.getClassLoader());
+                    installed=true;
                     XposedBridge.log("vovotool: module loaded for "+info.versionName);
                 } catch(Throwable e) { XposedBridge.log(e); }
             }
@@ -60,7 +62,7 @@ public final class XposedEntry implements IXposedHookLoadPackage {
         XposedHelpers.findAndHookMethod(Activity.class,"onResume",new XC_MethodHook(){
             @Override protected void afterHookedMethod(MethodHookParam p){
                 Activity a=(Activity)p.thisObject;
-                if(Settings.GAME.equals(a.getPackageName()) && a.getClass().getName().contains("MainActivity"))CaptureController.connect(a);
+                if(Settings.isGame(a.getPackageName()) && a.getClass().getName().contains("MainActivity"))CaptureController.connect(a);
             }
         });
         XposedHelpers.findAndHookMethod(Activity.class,"onDestroy",new XC_MethodHook(){

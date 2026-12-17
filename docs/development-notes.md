@@ -2,9 +2,9 @@
 
 # 开发记录与构建说明
 
-当前版本：**0.1.34**。适配国服 `com.miHoYo.Yuanshen`，版本 `7.3.0_49735282_49816948`，ARM64。
+当前版本为 **0.1.40**，支持国服和国际服 ARM64 7.3。两服的配置来源和实测范围见[双服适配记录](dual-region-7.3.md)。
 
-未发布（7.3 适配）：native ARM64 偏移、类名与字段重新定位到国服 `7.3.0_49735282_49816948`，共 92 组 16 字节指纹；移除 `XposedEntry` 对 `versionName` 的精确限制，此后新版本仍会加载模块，由各功能自己的指纹校验决定是否启用。完整核心（PC 界面/原生键鼠、自动捕获、切人冷却、区域解锁）与全部画面、视角、地图/菜单鼠标、合成/探索/每日、扫码登录功能已在新版本实机验证，详见 [7.3 适配记录](7.3-adaptation.md)。
+0.1.34 国服适配记录：native ARM64 偏移、类名与字段重新定位到国服 `7.3.0_49735282_49816948`，共 92 组 16 字节指纹；移除 `XposedEntry` 对 `versionName` 的精确限制，此后新版本仍会加载模块，由各功能自己的指纹校验决定是否启用。完整核心（PC 界面/原生键鼠、自动捕获、切人冷却、区域解锁）与全部画面、视角、地图/菜单鼠标、合成/探索/每日、扫码登录功能已在新版本实机验证，详见 [7.3 适配记录](7.3-adaptation.md)。
 
 0.1.34 新增「解除HyperOS对于原神的帧率限制」开关，仅 HyperOS 显示，默认关闭。开启后模块在 `com.miui.powerkeeper` 进程挂接 `DisplayFrameSetting` 的 `setScreenEffect` 与 `applyFpsViaPowerkeeper`，把图形设置中的帧率上限映射为系统刷新率策略：「跟随游戏」取面板最高刷新率，显式档位按 `min(所选, 面板最高)` 应用，不高于 60 FPS 时不干预。PowerKeeper 只能通过独立的 `system_fps` 查询读取 `active`、`target_fps` 两列，不触发代理服务；原配置接口恢复为仅原神可读。非 HyperOS 不安装 Hook，保存时也不会写入开启状态。状态回显与实机验证范围见 [系统帧率限制解除](system-fps-unlock.md)。
 
@@ -160,14 +160,14 @@ Module configuration unavailable: IllegalArgumentException
 
 ## 结构
 
-- `XposedEntry.java`：仅在原神主进程加载，检查版本，安装 Java 捕获事件和活动生命周期 hook。
+- `XposedEntry.java`：仅在受支持的原神主进程安装 Java 捕获事件和活动生命周期 hook。
 - `CaptureController.java`：接收捕获相对事件，根据游戏光标状态和窗口焦点请求/释放 Android 指针捕获，处理触屏激活窗口的首个手势。
 - `ConfigProvider.java`：配置与游戏状态回报，针对原神 UID 授权。
 - `module.cpp`：通过 LSPosed Native Hook API 挂接 UI tick、Rewired 键盘/鼠标更新及单个 Esc 分支判断；在游戏线程启用控制器并选择键鼠规则集。
 - `uid_visibility.hpp`：发现并验证右下角 UID Text 组件，保存原文字，处理隐藏与恢复。
 - `touchpad_proxy.cpp`：独立 root 程序，查找指定 Lenovo 触控板，转换单指位移、轻点及物理按钮为临时相对鼠标输入。它不独占原触控板；菜单中不转发。
 - `RootProxyService.java`：前台服务启动/管理 root 辅助程序；通过本地回环 UDP 和随机 128 位令牌接收游戏心跳。无公网服务。
-- `profile.hpp` / `profile.json`：该版本 ARM64 函数偏移与 16 字节指纹。运行时类按名称校验，没有固定 PID 或堆对象地址。
+- 双服配置存放在 `profiles/`，由 `tools/generate_profile.py` 生成 `profile.hpp`。两服分别维护偏移、指纹、类名和构建信息。
 
 没有采用早期 Frida 实验中导致冻结的完整 UI setter 路径。代码指纹不匹配时不安装 hook；游戏更新后需要重新分析与适配。游戏内原生灵敏度设置页面仍未开放，使用模块页面调节。
 
@@ -184,7 +184,7 @@ py D:\code\gi\vovotool\tools\build.py
 
 `setup_toolchain.py` 使用 Android 官方仓库的 build-tools 35.0.0、平台 35、NDK r27c，并验证官方元数据中的 SHA-1。JDK 为便携 Corretto 21。Xposed API 82 JAR 为仅编译依赖，来自 Maven 镜像，校验 SHA-256，未打包进模块 APK。
 
-构建时由 `tools/generate_profile.py` 根据已审核的 `profile.json` 生成 `profile.hpp`。原始游戏库不随工程或 APK 分发。重新适配时应核对对应二进制和对象布局，更新版本、槽位、函数地址与指纹。测试方法见 [7.3 适配记录](7.3-adaptation.md)。
+构建时自动检查生成的头文件是否与两份 JSON 一致。游戏库不随源码或 APK 分发。更新配置和验证原始库的命令见[双服适配记录](dual-region-7.3.md)。
 
 构建使用 NDK clang++、javac、D8、aapt2、zipalign 和 apksigner。原生段及 APK 按 16KB 页对齐；输出 APK 经 v2/v3 签名校验。当前为本地开发签名，私钥在 `signing/`，该目录不纳入版本控制。
 

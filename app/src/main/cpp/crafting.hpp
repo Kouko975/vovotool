@@ -6,13 +6,21 @@ std::atomic<unsigned long> craftRequests{0},craftDispatches{0},craftOpened{0},cr
 std::atomic<int64_t> craftRequestedAt{0};
 int64_t craftLastDispatch=0,craftAwaitUntil=0;
 
-P topUiContext(){
-    const P stack=read<P>(manager+0x190);
+P topUiContext(int* depth=nullptr){
+    const P stack=read<P>(manager+offsets().managerStack);
     if(!classIs(stack,"Stack`1"))return 0;
-    const P items=read<P>(stack+0x18);
-    const int count=read<int>(stack+0x20),capacity=read<int>(items+0x18);
+    const P items=read<P>(stack+offsets().stackItems);
+    const int count=read<int>(stack+offsets().stackCount),capacity=read<int>(items+offsets().arrayLength);
     if(count<1||count>32||capacity<count||capacity>128)return 0;
-    return read<P>(items+0x20+(count-1)*sizeof(P));
+    if(depth)*depth=count;
+    return read<P>(items+offsets().arrayData+(count-1)*sizeof(P));
+}
+int effectiveCursor(int raw){
+    if(raw!=-1)return raw;
+    int depth=0;
+    // Subpages sometimes inherit the world cursor. Feed the same UI state
+    // to pointer capture and the map/menu mouse handler.
+    return topUiContext(&depth)&&depth>1?1000:raw;
 }
 bool pageTextEquals(const char16_t* expected,const char* name){
     while(*expected&&*name&&*expected==static_cast<unsigned char>(*name)){expected++;name++;}
@@ -20,7 +28,7 @@ bool pageTextEquals(const char16_t* expected,const char* name){
 }
 bool contextPageIs(P context,const char16_t* expected){
     if(!context)return false;
-    const P component=read<P>(context+0xe0);
+    const P component=read<P>(context+offsets().pageComponent);
     if(component){
         if(pageTextEquals(expected,"InLevelMainPage"))return classIs(component,"MonoInLevelMainPage");
         if(pageTextEquals(expected,"InLevelMapPage"))return classIs(component,"MonoInLevelMapPage");
@@ -47,12 +55,12 @@ void updateCrafting(P b){
        craftAwaitUntil||now-craftLastDispatch<1200){
         craftStatus=-1;craftRejected++;log("Portable synthesis request refused outside the focused main page");return;
     }
-    auto makeString=reinterpret_cast<void*(*)(void*,const char16_t*,void*)>(b+profile::stringFromUtf16);
+    auto makeString=reinterpret_cast<void*(*)(void*,const char16_t*,void*)>(b+profile::active->stringFromUtf16);
     void* page=makeString(nullptr,u"SynthesisPage",nullptr);
     if(!page){craftStatus=-2;craftRejected++;return;}
     using OpenPage=bool(*)(void*,void*,void*,void*,void*);
     craftLastDispatch=now;craftDispatches++;
-    bool accepted=reinterpret_cast<OpenPage>(b+profile::openPageByName)(page,nullptr,nullptr,nullptr,nullptr);
+    bool accepted=reinterpret_cast<OpenPage>(b+profile::active->openPageByName)(page,nullptr,nullptr,nullptr,nullptr);
     if(accepted){craftStatus=2;craftAwaitUntil=now+8000;}
     else {craftStatus=-2;craftRejected++;log("Native page dispatcher declined the synthesis request");}
 }

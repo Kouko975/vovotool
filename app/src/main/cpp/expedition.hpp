@@ -27,7 +27,7 @@ void updateExpedition(P b){
     using OpenExpedition=bool(*)(void*,void*);
     expeditionLastDispatch=now;expeditionDispatches++;
     // A null area follows the game's TryParse-failed branch and selects its default area.
-    bool accepted=reinterpret_cast<OpenExpedition>(b+profile::openExpedition)(nullptr,nullptr);
+    bool accepted=reinterpret_cast<OpenExpedition>(b+profile::active->openExpedition)(nullptr,nullptr);
     if(accepted){expeditionStatus=2;expeditionAwaitUntil=now+8000;}
     else {expeditionStatus=-2;expeditionRejected++;log("Native expedition handler declined the page request");}
 }

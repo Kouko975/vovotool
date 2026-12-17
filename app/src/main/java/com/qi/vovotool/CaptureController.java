@@ -12,6 +12,8 @@ import android.view.MotionEvent;
 import android.view.KeyEvent;
 import android.view.InputDevice;
 import android.view.View;
+import android.view.SurfaceView;
+import android.graphics.Rect;
 
 public final class CaptureController {
     private static CaptureController current;
@@ -31,10 +33,15 @@ public final class CaptureController {
     private long lastDailyNoticeAt;
     private String lastRenderProbe="{}";
     private volatile boolean focusGuard=true;
+    private boolean windowFocused,focusTouchArmed,swallowTouch;
+    // 对齐上游 62163c49：复合键盘在 Pointer Capture 重置时会收到系统合成的取消 UP，
+    // 暂扣到真实物理松手再放行，避免游戏提前退出 Alt 光标状态。
     private final LeftAltHold<KeyEvent> leftAlt=new LeftAltHold<>(this::dispatchAbandonedAltUp);
     private int lastCaptureDiagnostic=-1;
     private int lastCaptureCursor=Integer.MIN_VALUE;
-    private boolean windowFocused,focusTouchArmed,swallowTouch;
+    private volatile boolean imeVisible;         // 软键盘弹出（聊天输入框激活）
+    private volatile boolean chatOpen;           // 聊天框打开（回车触发的显式状态）
+    private boolean chatFocusLeft;              // 聊天期间焦点是否曾离开游戏画面
     private long focusGainedAt;
     private volatile int focusLosses,focusGains,swallowedGestures,swallowedEvents,touchDowns,lastTouchSource,lastTouchAction;
     private long fingerDown;
@@ -48,7 +55,7 @@ public final class CaptureController {
         background.post(configLoop); main.post(captureLoop);
     }
     public static synchronized void connect(Activity activity) {
-        if (!Settings.GAME.equals(activity.getPackageName())) return;
+        if (!Settings.isGame(activity.getPackageName())) return;
         if (current!=null && current.activity==activity) return;
         if (current!=null) current.stop();
         current=new CaptureController(activity);
@@ -142,12 +149,32 @@ public final class CaptureController {
             if(!focus || !enabled || !capture)leftAlt.clear();
             else if(leftAlt.isHeld())leftAlt.removeMissingDevices(id->id<0 || InputDevice.getDevice(id)!=null);
             boolean altHeld=leftAlt.isHeld();
-            boolean desired=enabled && capture && state[0]==2 && state[1]==2 && state[2]==-1 && focus && !altHeld;
+            // 软键盘是否弹出：可见显示区域高度明显小于窗口高度即认为输入法占据屏幕。
+            boolean ime=false;
+            try{
+                Rect r=new Rect();
+                View root=activity.getWindow().getDecorView();
+                root.getWindowVisibleDisplayFrame(r);
+                int screenH=root.getHeight();
+                ime=screenH>0 && (screenH-r.bottom)>screenH/5;
+            }catch(Throwable ignored){}
+            imeVisible=ime;
+            // 两段式焦点检测关聊天框：必须先看焦点离开游戏画面(聊天 UI 出现)，
+            // 再看焦点回到 SurfaceView(聊天框关闭)，才恢复独占。
+            // 避免刚打开时焦点还在 SurfaceView 就误判关闭。
+            if(chatOpen){
+                if(view!=null && !(view instanceof SurfaceView))chatFocusLeft=true;
+                else if(chatFocusLeft && view instanceof SurfaceView){
+                    chatOpen=false;chatFocusLeft=false;
+                    Log.i("vovotool","Chat closed by focus return");
+                }
+            }
+            boolean desired=enabled && capture && state[0]==2 && state[1]==2 && state[2]==-1 && focus
+                    && !altHeld && !imeVisible && !chatOpen;
             boolean before=view!=null && view.hasPointerCapture();
             int captureState=(desired?1:0)|(before?2:0)|(altHeld?4:0);
             if(captureState!=lastCaptureDiagnostic || (altHeld && state[2]!=lastCaptureCursor)){
-                lastCaptureDiagnostic=captureState;
-                lastCaptureCursor=state[2];
+                lastCaptureDiagnostic=captureState;lastCaptureCursor=state[2];
                 Log.i("vovotool","Capture diagnostic desired="+desired+" actual="+before+
                     " stage="+state[0]+" mode="+state[1]+" cursor="+state[2]+
                     " focus="+focus+" leftAltHeld="+altHeld);
@@ -177,8 +204,22 @@ public final class CaptureController {
     }
     public static boolean onTouch(Activity activity,MotionEvent event){
         CaptureController c=current;
-        if(c==null||c.activity!=activity||c.stopped||!event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN))return false;
+        if(c==null||c.activity!=activity||c.stopped)return false;
         int action=event.getActionMasked();
+        // 聊天框打开时任意点击(鼠标/触摸)界面外 → 延迟检查软键盘未弹、焦点不在输入框 → 恢复独占。
+        // 必须放在 SOURCE_TOUCHSCREEN 过滤之前：鼠标点击(source=0x2002)走这里，不是触摸。
+        if(c.chatOpen && action==MotionEvent.ACTION_UP){
+            c.main.postDelayed(()->{
+                if(c.stopped||!c.chatOpen)return;
+                View f=activity.getWindow().getDecorView().findFocus();
+                boolean editing=f!=null && f.onCheckIsTextEditor();
+                if(!c.imeVisible && !editing){
+                    c.chatOpen=false;c.chatFocusLeft=false;
+                    Log.i("vovotool","Chat closed by outside click");
+                }
+            },500);
+        }
+        if(!event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN))return false;
         c.lastTouchSource=event.getSource();c.lastTouchAction=action;
         if(action==MotionEvent.ACTION_DOWN){
             c.touchDowns++;
@@ -227,8 +268,6 @@ public final class CaptureController {
         return true;
     }
     private void dispatchAbandonedAltUp(KeyEvent event) {
-        // The hold was removed before re-entering dispatchKeyEvent, so the
-        // original cancellation can release the game key without being deferred again.
         try {
             Log.i("vovotool","Alt diagnostic replayCanceledUp device="+event.getDeviceId()+" downTime="+event.getDownTime());
             activity.dispatchKeyEvent(event);
@@ -239,7 +278,7 @@ public final class CaptureController {
         boolean captureCancel=false;
         if(event.getKeyCode()==KeyEvent.KEYCODE_ALT_LEFT){
             if(action==KeyEvent.ACTION_UP){
-                // A real UP also ends the hold if capture was just disabled.
+                // 真实 UP 结束 hold 并覆盖暂扣事件；仅匹配的合成取消 UP 被暂扣。
                 captureCancel=leftAlt.up(deviceId,event.getDownTime(),event.getEventTime(),track && event.isCanceled(),()->new KeyEvent(event));
             }else if(track){
                 InputDevice device=event.getDevice();
@@ -264,10 +303,25 @@ public final class CaptureController {
         if(action!=KeyEvent.ACTION_DOWN && action!=KeyEvent.ACTION_UP)return false;
         int code=event.getKeyCode();
         boolean active=c.enabled && activity.hasWindowFocus();
-        // Keep the game's Alt hold continuous through this device reset too.
+        // 对齐上游：Alt 事件始终交给左 Alt 跟踪器，合成取消 UP 暂扣到物理松手。
         if(code==KeyEvent.KEYCODE_ALT_LEFT)return c.noteAlt(event,active && c.capture);
         if(code==KeyEvent.KEYCODE_ALT_RIGHT)c.noteAlt(event,false);
         if(!active)return false;
+        // 回车：大世界按下即视为打开聊天框，释放光标（游戏照常处理，不消费）。
+        if(action==KeyEvent.ACTION_DOWN &&
+                (code==KeyEvent.KEYCODE_ENTER || code==KeyEvent.KEYCODE_NUMPAD_ENTER) && !c.chatOpen){
+            int[] st=NativeBridge.state();
+            if(st[0]==2 && st[1]==2 && st[2]==-1){
+                c.chatOpen=true;
+                c.chatFocusLeft=false;
+                Log.i("vovotool","Chat opened by Enter");
+            }
+        }
+        // ESC：关闭聊天框，恢复独占。
+        if(action==KeyEvent.ACTION_DOWN && code==KeyEvent.KEYCODE_ESCAPE && c.chatOpen){
+            c.chatOpen=false;c.chatFocusLeft=false;
+            Log.i("vovotool","Chat closed by Esc");
+        }
         // Some keyboard layouts label the physical Esc key as Android Back.
         if(code==KeyEvent.KEYCODE_BACK && event.isFromSource(InputDevice.SOURCE_KEYBOARD) && event.getScanCode()==1)code=KeyEvent.KEYCODE_ESCAPE;
         if(c.heldCraftKey!=0 && code==c.heldCraftKey){
