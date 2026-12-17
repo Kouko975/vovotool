@@ -675,9 +675,14 @@
   ],
   "fog": [
     {
-      "name": "fogCopy",
-      "rva": 149720440,
-      "bytes": "fe0f1ef8f44f01a9e10400b4f30301aa"
+      "name": "fogUpdate",
+      "rva": 204230288,
+      "bytes": "fe0f1ef8f44f01a9e8cd04d0f30300aa"
+    },
+    {
+      "name": "fogUpload",
+      "rva": 88689592,
+      "bytes": "ffc302d1ea2b00fde9a3056dfe3700f9"
     }
   ],
   "teleport": [

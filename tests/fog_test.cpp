@@ -9,28 +9,48 @@ template<class T>T read(P p,T fallback={}){if(p+sizeof(T)>sizeof(memory))return 
 template<class T>void write(P p,T v){assert(p+sizeof(T)<=sizeof(memory));std::memcpy(memory+p,&v,sizeof(v));}
 bool readMemory(P p,void* v,size_t n){if(p+n>sizeof(memory))return false;std::memcpy(v,memory+p,n);return true;}
 int(*hookFunction)(void*,void*,void**)=nullptr;
+std::atomic<P> base{0x1000};
 #include "profile.hpp"
 #include "fog.hpp"
-static int copyCalls;
-void fakeCopy(void* destination,void* source,void*){
-    copyCalls++;
-    if(!destination)return;
-    write<uint8_t>((P)destination+0x40,read<uint8_t>((P)source+0x40));
-    write<uint32_t>((P)destination+0x44,read<uint32_t>((P)source+0x44));
+static int updateCalls,uploadCalls,flagDuringUpload=-1;
+static void fakeUpdate(void*,void*){updateCalls++;}
+static void fakeUpload(void* settings){uploadCalls++;flagDuringUpload=read<uint8_t>((P)settings+fogRenderFlagOffset);}
+static void reset(){
+    std::memset(memory,0,sizeof(memory));
+    updateCalls=uploadCalls=0;flagDuringUpload=-1;
+    fogCalls=0;fogCleared=0;fogDisabled=false;fogStatus=1;
+    originalFogUpdate=fakeUpdate;fogUploadSettings=fakeUpload;fogSettingsSlot=0x100;
+    write<P>(0x1000+fogSettingsSlot,0x1800);
+    write<uint8_t>(0x1800+fogRenderFlagOffset,1);
+    write<uint32_t>(0x1800+fogModeOffset,4);
 }
 int main(){
-    auto mock=profile::cn;profile::active=&mock;
-    fogStatus=1;originalFogCopy=fakeCopy;
-    write<uint8_t>(0x1040,1);write<uint32_t>(0x1044,4);
-    fogDisabled=false;fogCopyHook((void*)0x2000,(void*)0x1000,nullptr);
-    assert(copyCalls==1&&read<uint8_t>(0x2040)==1&&read<uint32_t>(0x2044)==4&&fogCleared==0);
-    fogDisabled=true;write<uint8_t>(0x2040,1);
-    fogCopyHook((void*)0x2000,(void*)0x1000,nullptr);
-    assert(copyCalls==2&&read<uint8_t>(0x2040)==0&&read<uint8_t>(0x1040)==1&&read<uint32_t>(0x2044)==4&&fogCleared==1);
-    write<uint8_t>(0x2040,1);fogCopyHook((void*)0x2000,(void*)0x1000,nullptr);
-    assert(read<uint8_t>(0x2040)==0&&fogCleared==2);
-    fogStatus=-1;write<uint8_t>(0x2040,1);fogCopyHook((void*)0x2000,(void*)0x1000,nullptr);
-    assert(read<uint8_t>(0x2040)==1&&fogCleared==2);
+    reset();
+    fogUpdateHook((void*)0x3000,nullptr);
+    assert(updateCalls==1&&uploadCalls==0&&fogCleared==0);
+    assert(read<uint8_t>(0x1800+fogRenderFlagOffset)==1&&read<uint32_t>(0x1800+fogModeOffset)==4);
+
+    reset();fogDisabled=true;
+    fogUpdateHook((void*)0x3000,nullptr);
+    assert(updateCalls==0&&uploadCalls==1&&fogCleared==1);
+    assert(flagDuringUpload==0);
+    assert(read<uint8_t>(0x1800+fogRenderFlagOffset)==1);
+    assert(read<uint32_t>(0x1800+fogModeOffset)==0);
+
+    // A disabled flag is passed as zero even if RenderSettings.fog was already false.
+    reset();fogDisabled=true;write<uint8_t>(0x1800+fogRenderFlagOffset,0);
+    fogUpdateHook((void*)0x3000,nullptr);
+    assert(uploadCalls==1&&flagDuringUpload==0&&read<uint8_t>(0x1800+fogRenderFlagOffset)==0);
+
+    // Missing global settings object falls back to the original update.
+    reset();fogDisabled=true;write<P>(0x1000+fogSettingsSlot,0);
+    fogUpdateHook((void*)0x3000,nullptr);
+    assert(updateCalls==1&&uploadCalls==0&&fogCleared==0);
+
+    reset();fogStatus=-1;fogDisabled=true;
+    fogUpdateHook((void*)0x3000,nullptr);
+    assert(updateCalls==1&&uploadCalls==0&&fogCleared==0);
+
     profile::active=&profile::global;fogStatus=0;installFog(0x1000);assert(fogStatus==-1);
-    puts("PASS: fog copy clears only the destination enable byte when enabled, preserving source and mode");
+    puts("PASS: fog update forces RenderSettings fog off, uploads defaults, restores flag and skips Enviro pass");
 }
