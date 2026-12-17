@@ -1,13 +1,23 @@
-"""Build the APK with portable JDK/Android tools; no global SDK or Gradle cache required."""
+"""Build the APK with portable tools or an installed Windows JDK and Android SDK."""
 from pathlib import Path
+import argparse
 import hashlib,json,os,shutil,subprocess,sys,zipfile,xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1];TC=ROOT.parent/'toolchain';BUILD=ROOT/'build';OUT=ROOT/'dist'
 BUILD.mkdir(exist_ok=True);OUT.mkdir(exist_ok=True)
 manifest=ET.parse(ROOT/'app/src/main/AndroidManifest.xml').getroot()
 APP_PACKAGE=manifest.attrib['package'];VERSION=manifest.attrib['{http://schemas.android.com/apk/res/android}versionName']
-JDK=next((TC/'jdk-21').glob('*/bin/java.exe')).parent
-TOOLS=TC/'build-tools-35/android-15';ANDROID=TC/'platform-35/android-35/android.jar'
-LLVM=TC/'ndk-27/android-ndk-r27c/toolchains/llvm/prebuilt/windows-x86_64/bin'
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--system-sdk',action='store_true',help='Use JAVA_HOME and ANDROID_HOME')
+if parser.parse_args().system_sdk:
+ SDK=Path(os.environ['ANDROID_HOME'])
+ JDK=Path(os.environ['JAVA_HOME'])/'bin'
+ TOOLS=SDK/'build-tools/35.0.0';ANDROID=SDK/'platforms/android-35/android.jar'
+ NDK=SDK/'ndk/27.2.12479018'
+else:
+ JDK=next((TC/'jdk-21').glob('*/bin/java.exe')).parent
+ TOOLS=TC/'build-tools-35/android-15';ANDROID=TC/'platform-35/android-35/android.jar'
+ NDK=TC/'ndk-27/android-ndk-r27c'
+LLVM=NDK/'toolchains/llvm/prebuilt/windows-x86_64/bin'
 env=os.environ.copy();env['JAVA_HOME']=str(JDK.parent);env['PATH']=str(JDK)+os.pathsep+env['PATH'];env['JAVA_TOOL_OPTIONS']='-Dfile.encoding=UTF-8 -Duser.language=en -Duser.country=US'
 def run(args):
  print('Running',Path(str(args[0])).name,flush=True)

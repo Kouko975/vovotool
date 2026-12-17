@@ -109,6 +109,14 @@
 
 ## 开发与反馈
 
+### GitHub 自动编译
+
+推送到任意分支或向 `main` 提交、更新 PR 时，GitHub Actions 会自动编译 ARM64 APK。也可进入 [Build APK](https://github.com/Qi-2007/vovotool/actions/workflows/build-apk.yml)，点击 **Run workflow** 手动构建。
+
+打开成功的运行记录，在 **Artifacts** 下下载 `vovotool-arm64`，解压后即可找到 APK。产物保留 14 天。每次构建使用新生成的调试签名，无法覆盖安装签名不同的版本。卸载旧版会清除应用数据。
+
+### 本地编译
+
 本项目使用 Java 原生 View 与 C++，通过 Python 脚本构建。在 Windows 上准备 Python 3.11 及以上版本后，于项目根目录运行：
 
 ```powershell
