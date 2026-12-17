@@ -2,6 +2,7 @@ package com.qi.vovotool;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -14,6 +15,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.KeyEvent;
 import android.widget.Button;
 import android.widget.EditText;
@@ -40,6 +43,9 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private Button shortcutButton,dailyShortcutButton,expeditionShortcutButton;
     private Button regionUnlockButton;
+    private Dialog pickupDialog;
+    private Button pickupCategories,pickupList;
+    private TextView pickupState;
     private TextView regionUnlockState;
     private RegionTabs regionTabs;
     private TextView adapterText;
@@ -128,6 +134,7 @@ public final class MainActivity extends Activity {
         Switch avatarSwitch=new Switch(this);avatarSwitch.setText("取消切换角色冷却");avatarSwitch.setTextColor(Color.WHITE);avatarSwitch.setChecked(prefs.getBoolean("no_avatar_switch_cd",false));avatarSwitch.setOnCheckedChangeListener((v,c)->prefs.edit().putBoolean("no_avatar_switch_cd",c).apply());layout.addView(avatarSwitch);
         text(layout,"在大世界快速切人，并移除头像倒计时。极快连按仍可能被游戏服务器拒绝。",14);
         avatarSwitchState=text(layout,"切人冷却功能等待游戏连接",14);
+        addPickupCard(card(categories[3]));
         layout=card(categories[4]);
         text(layout,"红圈解锁",22);
         text(layout,"解除新手限制（47）、大世界限制（48）及至冬区域限制（7058）。",14);
@@ -172,6 +179,120 @@ public final class MainActivity extends Activity {
         updateDeveloperUi();
         selectCategory(saved==null?0:saved.getInt("category",0));
         selectPage(saved==null?0:saved.getInt("page",0));
+    }
+    private void addPickupCard(LinearLayout layout){
+        Switch toggle=new Switch(this);
+        toggle.setText("自动拾取");
+        toggle.setChecked(prefs.getBoolean("auto_pickup",false));
+        toggle.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean("auto_pickup",checked).apply());
+        layout.addView(toggle);
+        pickupCategories=button(layout,"",v->choosePickupCategories());
+        pickupList=button(layout,"",v->choosePickupList());
+        text(layout,"仅拾取主界面列表中能识别的物品。游戏文字需设为简体中文。",14);
+        pickupState=text(layout,"",14);
+        updatePickupButtons();
+    }
+    private void updatePickupButtons(){
+        int mask=prefs.getInt("pickup_mask",PickupRules.ALL);
+        pickupCategories.setText("拾取分类 · "+Integer.bitCount(mask&PickupRules.ALL)+" / "+PickupRules.CATEGORIES.length);
+        int list=PickupRules.selected(prefs.getInt("pickup_list",0));
+        pickupList.setText("拾取名单 · "+PickupRules.LISTS[list]);
+    }
+    private void showPickupDialog(String title,LinearLayout body,String action,Runnable save){
+        Dialog dialog=new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout root=column();
+        scroll.addView(root);
+        LinearLayout panel=card(root);
+        ((LinearLayout.LayoutParams)panel.getLayoutParams()).bottomMargin=0;
+        text(panel,title,20);
+        panel.addView(body);
+        LinearLayout actions=new LinearLayout(this);
+        panel.addView(actions);
+        Button cancel=button(actions,"取消",v->dialog.dismiss());
+        Button confirm=button(actions,action,v->{save.run();updatePickupButtons();dialog.dismiss();});
+        cancel.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        confirm.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        ui.styleTree(panel);
+        cancel.setBackground(ui.feedback(Color.TRANSPARENT,24));
+        dialog.setContentView(scroll);
+        Window window=dialog.getWindow();
+        window.setBackgroundDrawableResource(android.R.color.transparent);
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        int width=Math.min(dp(420),getWindow().getDecorView().getWidth()-dp(48));
+        window.setLayout(width,WindowManager.LayoutParams.WRAP_CONTENT);
+        dialog.setOnDismissListener(d->{if(pickupDialog==dialog)pickupDialog=null;});
+        pickupDialog=dialog;
+        dialog.show();
+    }
+    private void choosePickupCategories(){
+        int mask=prefs.getInt("pickup_mask",PickupRules.ALL);
+        LinearLayout body=column();
+        Switch[] switches=new Switch[PickupRules.CATEGORIES.length];
+        for(int i=0;i<switches.length;i++){
+            Switch item=new Switch(this);
+            item.setText(PickupRules.CATEGORIES[i]);
+            item.setChecked((mask&(1<<i))!=0);
+            body.addView(item);
+            switches[i]=item;
+        }
+        showPickupDialog("拾取分类",body,"保存",()->{
+            int next=0;
+            for(int i=0;i<switches.length;i++)if(switches[i].isChecked())next|=1<<i;
+            prefs.edit().putInt("pickup_mask",next).apply();
+        });
+    }
+    private void choosePickupList(){
+        LinearLayout body=column();
+        String[] drafts=new String[PickupRules.LISTS.length];
+        for(int i=0;i<drafts.length;i++)drafts[i]=prefs.getString(PickupRules.listKey(i),"");
+        EditText input=new EditText(this);
+        input.setHint("例如  史莱姆凝液 甜甜花 鳗肉");
+        input.setHintTextColor(ui.muted);
+        input.setMinLines(3);input.setMaxLines(7);input.setGravity(Gravity.TOP|Gravity.START);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8192)});
+        class Editor implements CategoryTabs.OnSelect {
+            int index=PickupRules.selected(prefs.getInt("pickup_list",0));
+            final CategoryTabs tabs=new CategoryTabs(MainActivity.this,ui,PickupRules.LISTS,this);
+            final TextView hint;
+            Editor(){
+                body.addView(tabs);
+                hint=text(body,"",14);
+                body.addView(input);
+                text(body,"用空格或换行分隔完整物品名。仅保存并启用当前名单。",14);
+                load();
+            }
+            private void load(){
+                hint.setText(index==PickupRules.WHITE?"只拾取名单内的物品，留空则不拾取。":"跳过名单内的物品，留空则按分类拾取。");
+                input.setContentDescription(PickupRules.LISTS[index]+"物品名");
+                input.setText(drafts[index]);
+            }
+            public void select(int next){
+                tabs.select(next,true);
+                if(next==index)return;
+                drafts[index]=input.getText().toString();
+                index=next;
+                load();
+            }
+            void save(){
+                prefs.edit().putString(PickupRules.listKey(index),input.getText().toString().trim())
+                    .putInt("pickup_list",index).apply();
+            }
+        }
+        Editor editor=new Editor();
+        showPickupDialog("拾取名单",body,"保存并使用",editor::save);
+        editor.tabs.select(editor.index,false);
+    }
+    private void refreshPickup(boolean fresh){
+        int[] info=ConfigProvider.lastPickupState;
+        if(!Settings.effective(prefs,"auto_pickup",false))pickupState.setText("自动拾取已关闭");
+        else if(!fresh||info.length!=3)pickupState.setText("自动拾取等待游戏连接");
+        else if(info[0]<0)pickupState.setText("自动拾取适配失败，本次已停用");
+        else if(info[0]==0||ConfigProvider.lastState.length==0||ConfigProvider.lastState[0]<1)
+            pickupState.setText("等待游戏输入模块就绪");
+        else if(info[1]==0)pickupState.setText("当前没有匹配物品，请检查分类和名单");
+        else pickupState.setText("匹配 "+info[1]+" 个名称 · 本次已尝试拾取 "+info[2]+" 次");
     }
     private void saveDeveloperLevel(){
         prefs.edit().putInt(DeveloperMode.LEVEL_KEY,developerMode.level()).apply();
@@ -322,6 +443,7 @@ public final class MainActivity extends Activity {
     private final Runnable refresh=new Runnable(){public void run(){
         int[] s=ConfigProvider.lastState;boolean fresh=System.currentTimeMillis()-ConfigProvider.lastReport<4000;
         refreshRegionUnlock(fresh);
+        refreshPickup(fresh);
         if(fresh && s.length>0){
             switch(s[0]){
                 case 2:state.setText("原神已连接 · 原生键鼠已启用");break;
@@ -459,6 +581,7 @@ public final class MainActivity extends Activity {
     @Override public void onPause(){
         developerMode.resetTaps();handler.removeCallbacks(finishLogoTaps);
         if(developerDialog!=null)developerDialog.dismiss();
+        if(pickupDialog!=null)pickupDialog.dismiss();
         recordingShortcut=false;recordedRelease=0;
         resetShortcutButtons();
         handler.removeCallbacks(refresh);super.onPause();

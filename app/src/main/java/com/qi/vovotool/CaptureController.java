@@ -97,6 +97,7 @@ public final class CaptureController {
             report.putIntArray("mapMouseState",NativeBridge.mapMouseState());
             report.putIntArray("teamLoadingState",NativeBridge.teamLoadingState());
             report.putIntArray("avatarFadeState",NativeBridge.avatarFadeState());
+            report.putIntArray("pickupState",NativeBridge.pickupState());
             report.putIntArray("avatarSwitchState",NativeBridge.avatarSwitchState());
             report.putIntArray("avatarSwitchTraceState",NativeBridge.avatarSwitchTraceState());
             String probe=NativeBridge.renderProbe();if(!"{}".equals(probe)&&!probe.equals(lastRenderProbe)){report.putString("renderProbe",probe);lastRenderProbe=probe;}

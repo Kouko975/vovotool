@@ -15,6 +15,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <unordered_set>
 #include "render_probe.hpp"
 
 namespace {
@@ -83,6 +84,7 @@ bool classIs(P object,const char* name){
 #include "avatar_fade.hpp"
 #include "avatar_switch.hpp"
 #include "region_unlock.hpp"
+#include "auto_pickup.hpp"
 bool ready(P b){
     P root=read<P>(b+profile::active->singletonRoot);
     if(!root)return false;
@@ -192,6 +194,7 @@ void tickHook(void* self,void* method){
             updateExpedition(b);
             updateDaily(b);
             updateRegionUnlock(b);
+            updatePickup(b);
             heartbeat();
         }
     }catch(...){enabled=false;stage=-3;log("Native input call failed; module disabled for this process");}
@@ -243,6 +246,7 @@ void install(P address){
     craftVerified=pinsMatch(address,profile::active->craftPins);
     dailyVerified=pinsMatch(address,profile::active->dailyPins);
     expeditionVerified=pinsMatch(address,profile::active->expeditionPins);
+    pickupStatus=pinsMatch(address,profile::active->pickupPins)?1:-1;
     bool coreHooks=false;
     if(corePins){
         auto hook=[&](uintptr_t rva,void* replace,void** original){
@@ -323,6 +327,24 @@ extern "C" __attribute__((visibility("default"),used)) ModuleLoaded native_init(
     hookFunction=api->hook_func;dl_iterate_phdr(findModule,nullptr);return loaded;
 }
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*,void*){log("JNI loaded");return JNI_VERSION_1_6;}
+extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_configurePickup(JNIEnv* env,jclass,jobjectArray labels){
+    PickupNames names;
+    const int count=env->GetArrayLength(labels);
+    for(int i=0;i<count;i++){
+        auto label=static_cast<jstring>(env->GetObjectArrayElement(labels,i));
+        if(!label)return;
+        const auto chars=env->GetStringChars(label,nullptr);
+        if(!chars){env->DeleteLocalRef(label);return;}
+        names.emplace(chars,chars+env->GetStringLength(label));
+        env->ReleaseStringChars(label,chars);
+        env->DeleteLocalRef(label);
+    }
+    setPickupNames(std::move(names));
+}
+extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_pickupState(JNIEnv* env,jclass){
+    jint values[]={pickupStatus.load(),pickupAllowed.load(),pickupAttempts.load()};
+    auto result=env->NewIntArray(3);env->SetIntArrayRegion(result,0,3,values);return result;
+}
 extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_configureRegionUnlock(JNIEnv*,jclass,jboolean allowed,jlong token){
     requestRegionUnlock(allowed,token);
 }

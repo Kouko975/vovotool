@@ -26,6 +26,20 @@ final class GameConfiguration {
         NativeBridge.configureDaily(flag(c,"portable_daily"));
         NativeBridge.configureExpedition(flag(c,"portable_expedition"));
         GraphicsSettings.configure(context,c);
+        applyPickup(c);
+    }
+    // Configuration is polled once a second. Only rebuild the native set on a change.
+    private static int previousMask,previousList;
+    private static String previousNames="";
+    private static synchronized void applyPickup(Cursor c){
+        int mask=c.getInt(c.getColumnIndexOrThrow("pickup_mask"));
+        int list=c.getInt(c.getColumnIndexOrThrow("pickup_list"));
+        String names=c.getString(c.getColumnIndexOrThrow("pickup_names"));
+        if(mask==previousMask&&list==previousList&&previousNames.equals(names))return;
+        NativeBridge.configurePickup(PickupRules.allowed(mask,list,names));
+        previousMask=mask;
+        previousList=list;
+        previousNames=names;
     }
     private static boolean flag(Cursor c,String key){return c.getInt(c.getColumnIndexOrThrow(key))!=0;}
 }

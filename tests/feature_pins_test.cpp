@@ -28,6 +28,11 @@ void exercise(const profile::Profile& config){
     hookFunction=fakeHook;
     seed(profile::active->corePins);seed(profile::active->craftPins);seed(profile::active->expeditionPins);seed(profile::active->dailyPins);
     seed(profile::active->mapMousePins);seed(profile::active->menuMousePins);seed(profile::active->menuTapPins);seed(profile::active->uidPins);
+    seed(config.pickupPins);
+    simulate(0);
+    assert(pickupStatus==1);
+    simulate(config.pickupPress);
+    assert(pickupStatus==-1&&tickInstalled);
     simulate(0);
     assert(tickInstalled&&stage==1&&craftVerified&&dailyVerified&&expeditionVerified&&menuTapProbe.pickUi);
     for(P rva:{profile::active->transformParent,profile::active->componentGameObject}){

@@ -111,7 +111,18 @@
     "stringData": "0x14",
     "regionStride": "0x10",
     "regionKey": "0x8",
-    "regionValue": "0xc"
+    "regionValue": "0xc",
+    "mainInteePanel": "0x200",
+    "pickupPanel": "0x28",
+    "pickupRows": "0x40",
+    "listItems": "0x10",
+    "listCount": "0x18",
+    "pickupButton": "0x30",
+    "pickupText": "0x38",
+    "labelString": "0xd8",
+    "buttonInteractable": "0xb0",
+    "buttonGroupAllowed": "0xc0",
+    "buttonClick": "0xd8"
   },
   "classes": {
     "manager": "IPMOMCBHCEE",
@@ -614,6 +625,28 @@
       "name": "regionUnlockCacheSetter",
       "rva": 262575532,
       "bytes": "fe0f1df8f65701a9f44f02a9280e03f0"
+    }
+  ],
+  "pickup": [
+    {
+      "name": "pickupMainPanel",
+      "rva": 177261580,
+      "bytes": "000041f9c0035fd6fe0f1df8f65701a9"
+    },
+    {
+      "name": "pickupOption",
+      "rva": 261401940,
+      "bytes": "fe0f1ff8881a03d0e203012ae10300aa"
+    },
+    {
+      "name": "pickupListAt",
+      "rva": 153094656,
+      "bytes": "fe0f1ff8a85206f0e203012ae10300aa"
+    },
+    {
+      "name": "pickupPress",
+      "rva": 313420656,
+      "bytes": "fe57bea9f44f01a9f30300aa9ad34597"
     }
   ]
 }

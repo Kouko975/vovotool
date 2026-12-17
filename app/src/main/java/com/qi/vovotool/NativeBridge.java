@@ -16,6 +16,8 @@ public final class NativeBridge {
     }
     public static native void configure(boolean enabled, float scale, boolean capture, int port, String token, float touchpadGain);
     public static native int[] state();
+    public static native void configurePickup(String[] labels);
+    public static native int[] pickupState();
     public static native void setCaptureState(boolean captured, boolean focused);
     public static native void motion(float x, float y, float vertical, float horizontal, int buttons);
     public static native boolean key(int code, boolean down);
