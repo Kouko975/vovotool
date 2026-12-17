@@ -40,7 +40,7 @@ void updateDaily(P b){
     if(!object){rejectDaily(-2);return;}
     if(dailyRewardTaken(b,object)){dailyStatus=4;dailyBusy=false;return;}
     dailyLastCall=now;dailyCalls++;dailyStatus=2;dailyAwaitObject=object;dailyAwaitUntil=now+30000;
-    using Callback=void(*)(void*,int,void*);
+    using Callback=bool(*)(void*,int,void*);
     reinterpret_cast<Callback>(b+profile::dailyClaimCallback)(reinterpret_cast<void*>(object),0,nullptr);
     log("Original daily dialogue callback invoked once; awaiting confirmation or server feedback");
 }

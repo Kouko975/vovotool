@@ -11,7 +11,7 @@ bool teamLoadingHook(void* iterator,void* method){
     if(teamLoadingStatus==1&&teamLoadingEnabled&&windowFocused&&
        classIs((P)iterator,"NNGLJMEGOKN")&&read<int>((P)iterator+0x20)==1){
         owner=read<P>((P)iterator+0x10);
-        if(owner){
+        if(classIs(owner,"DBAMOOKHKNE")&&owner==topUiContext()&&contextPageIs(owner,u"InLevelMainPage")){
             float elapsed=read<float>(owner+0x610,-1);saved=read<float>(owner+0x744,-1);
             const bool valid=std::isfinite(saved)&&saved>=0&&saved<=60&&std::isfinite(elapsed)&&elapsed>=0&&elapsed<=120;
             if(valid){teamLoadingDuration=static_cast<int>(saved*1000);teamLoadingElapsed=static_cast<int>(elapsed*1000);}

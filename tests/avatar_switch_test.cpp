@@ -13,19 +13,20 @@ template<class T>void write(P p,T v){std::memcpy((void*)p,&v,sizeof(v));}
 bool readMemory(P,void*,size_t){return false;}
 bool readManagedText(P,std::u16string&){return false;}
 int64_t nowMs(){return 1000;}void log(const char*){}
-bool classIs(P p,const char* n){return validClasses&&((p==(P)requestSelf&&!std::strcmp(n,"HBIJFOJIFAH"))||(p==1&&!std::strcmp(n,"PECHLEKMHDF"))||(p==2&&!std::strcmp(n,"PECHLEKMHDF"))||(p==3&&!std::strcmp(n,"LOPOKBINJOP")));}
+bool classIs(P p,const char* n){return validClasses&&((p==(P)requestSelf&&!std::strcmp(n,"EHHKFENGJFD"))||(p==1&&!std::strcmp(n,"ABNINHDJNFG"))||(p==2&&!std::strcmp(n,"ABNINHDJNFG"))||(p==3&&!std::strcmp(n,"JEEJEJFBFMK")));}
 P topUiContext(){return 4;}bool contextPageIs(P,const char16_t*){return mainPage;}
 int(*hookFunction)(void*,void*,void**)=nullptr;
 #include "avatar_switch.hpp"
-bool original(void* a,void* b,void* c,int* fail,bool state,bool cd,bool special,int nyx,int kind,void* method){
+bool original(void* a,void* b,void* c,int* fail,int* context,bool state,bool cd,bool special,int nyx,int kind,void* method){
     calls++;assert(a==(void*)1&&b==(void*)2&&c==(void*)3&&!state&&special&&nyx==7&&kind==9&&method==(void*)11);
+    assert(context&&*context==41);*context=42;
     lastCD=cd;*fail=otherFailure?12:cd?0:13;return *fail==0;
 }
-bool run(bool expectedCD){int fail=-1,n=calls;bool result=avatarSwitchHook((void*)1,(void*)2,(void*)3,&fail,false,false,true,7,9,(void*)11);assert(calls==n+1&&lastCD==expectedCD&&avatarSwitchLastFail==fail);return result;}
+bool run(bool expectedCD){int context=41,fail=-1,n=calls;bool result=avatarSwitchHook((void*)1,(void*)2,(void*)3,&fail,&context,false,false,true,7,9,(void*)11);assert(context==42&&calls==n+1&&lastCD==expectedCD&&avatarSwitchLastFail==fail);return result;}
 bool expectedRequestBypass=true,expectedRequestFlag=true,requestReturn=true;
 bool requestOriginal(void* self,uint64_t guid,uint32_t id,bool a,bool b,bool c,bool d,bool e,bool f,void* method){
     assert(self==requestSelf&&guid==0x123456789ULL&&id==42&&a&&!b&&c&&!d&&e==expectedRequestFlag&&!f&&method==(void*)17);
-    assert(read<float>((P)self+0x1e8)==(expectedRequestBypass?-1000000.f:123.f));return requestReturn;
+    assert(read<float>((P)self+0x20c)==(expectedRequestBypass?-1000000.f:123.f));return requestReturn;
 }
 bool readyOriginal(void* self,void*){assert(self==requestSelf);return false;}
 int cooldownCalls=0;
@@ -41,9 +42,9 @@ int main(){
     validClasses=false;assert(!run(false));validClasses=true;
     avatarSwitchStatus=-1;assert(!run(false));
     avatarSwitchStatus=1;originalAvatarSwitchRequest=requestOriginal;originalAvatarSwitchReady=readyOriginal;
-    write<float>((P)requestSelf+0x1e8,123.f);
+    write<float>((P)requestSelf+0x20c,123.f);
     assert(avatarSwitchReadyHook(requestSelf,nullptr));
-    auto request=[](bool inputFlag=false){bool r=avatarSwitchRequestHook(requestSelf,0x123456789ULL,42,true,false,true,false,inputFlag,false,(void*)17);assert(r==requestReturn);assert(read<float>((P)requestSelf+0x1e8)==123.f);};
+    auto request=[](bool inputFlag=false){bool r=avatarSwitchRequestHook(requestSelf,0x123456789ULL,42,true,false,true,false,inputFlag,false,(void*)17);assert(r==requestReturn);assert(read<float>((P)requestSelf+0x20c)==123.f);};
     request();request(true);requestReturn=false;request();requestReturn=true;
     expectedRequestBypass=false;expectedRequestFlag=false;
     avatarSwitchEnabled=false;request();avatarSwitchEnabled=true;
@@ -54,7 +55,7 @@ int main(){
     validClasses=false;request();validClasses=true;
     avatarSwitchStatus=-1;request();avatarSwitchStatus=1;
     avatarSwitchEnabled=false;expectedRequestFlag=true;request(true);avatarSwitchEnabled=true;
-    assert(read<float>((P)requestSelf+0x1e8)==123.f);
+    assert(read<float>((P)requestSelf+0x20c)==123.f);
     avatarSwitchEnabled=false;assert(!avatarSwitchReadyHook(requestSelf,nullptr));
     originalSwitchCooldown=cooldownOriginal;avatarSwitchEnabled=true;
     assert(switchCooldownTrace(requestSelf,(void*)19)==0.f&&cooldownCalls==1);

@@ -14,11 +14,11 @@ template<class T>void put(P p,T v){assert(p+sizeof(T)<=sizeof(memory));std::memc
 bool readMemory(P p,void* v,size_t n){if(p+n>sizeof(memory))return false;std::memcpy(v,memory+p,n);return true;}
 bool classIs(P p,const char* n){
     if(p==0x200)return !std::strcmp(n,"MonoInputEasyTouch_H4");
-    if(p==0x400)return !std::strcmp(n,"LFEMMJADHPE");
-    if(p==0x500)return !std::strcmp(n,"BDBIBJBCPOJ");
-    if(p==0x1000)return !std::strcmp(n,"BGMCJLBBGJF");
-    if(p==0x2000)return !std::strcmp(n,aiming?"HMFAPGCKOCC":"KBAKEOHEJKN");
-    if(p==0x3000)return !std::strcmp(n,aiming?"HDNAMHCOJHK":"DBOLJJLIEJI");
+    if(p==0x400)return !std::strcmp(n,"IGCKGGHDHKB");
+    if(p==0x500)return !std::strcmp(n,"FHCMIBMLCDE");
+    if(p==0x1000)return !std::strcmp(n,"HHIKNMLNICD");
+    if(p==0x2000)return !std::strcmp(n,aiming?"HMFAPGCKOCC":"PEGECPHAPNC");
+    if(p==0x3000)return !std::strcmp(n,aiming?"HDNAMHCOJHK":"FNGDMBOADBN");
     return false;
 }
 int64_t nowMs(){return 100;}
@@ -30,8 +30,8 @@ void original(void*,float x,float y,void*){lastX=x;lastY=y;calls++;}
 bool near(float a,float b){return std::abs(a-b)<.0001f;}
 void run(){touchRotateHook((void*)0x200,.25f,.125f,nullptr);assert(lastX==.25f);}
 int main(){
-    put<int>(input+0x1a4,2);put<P>(profile::singletonRoot,0x6000);put<P>(0x6000+0x9070,0x400);
-    put<P>(0x400+0x50,0x500);put<P>(0x500+0x508,0x1000);put<P>(0x1000+0x9a8,0x2000);put<P>(0x2000+0x1a0,0x3000);
+    put<int>(input+0x164,2);put<P>(profile::singletonRoot,0x6000);put<P>(0x6000+0x9200,0x400);
+    put<P>(0x400+0x48,0x500);put<P>(0x500+0x528,0x1000);put<P>(0x1000+0xcf8,0x2000);put<P>(0x2000+0x1a0,0x3000);
     originalTouchRotate=original;touchLookStatus=1;touchLookUntil=200;
     run();assert(near(lastY,.125f*normalTouchVerticalGain)&&touchLookCorrections==1);
     aiming=true;run();assert(lastY==.125f&&touchLookCorrections==1);aiming=false;
@@ -39,7 +39,7 @@ int main(){
     touchLookUntil=0;run();assert(lastY==.125f);touchLookUntil=200;
     enabled=false;run();assert(lastY==.125f);enabled=true;
     windowFocused=false;run();assert(lastY==.125f);windowFocused=true;
-    put<int>(input+0x1a4,1);run();assert(lastY==.125f);put<int>(input+0x1a4,2);
+    put<int>(input+0x164,1);run();assert(lastY==.125f);put<int>(input+0x164,2);
     touchRotateHook((void*)0x201,.25f,.125f,nullptr);assert(lastY==.125f);
     touchLookStatus=-1;run();assert(lastY==.125f&&touchLookCorrections==1);
     assert(calls==9);

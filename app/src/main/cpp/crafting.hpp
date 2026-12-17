@@ -24,8 +24,8 @@ bool contextPageIs(P context,const char16_t* expected){
     if(component){
         if(pageTextEquals(expected,"InLevelMainPage"))return classIs(component,"MonoInLevelMainPage");
         if(pageTextEquals(expected,"InLevelMapPage"))return classIs(component,"MonoInLevelMapPage");
-        if(pageTextEquals(expected,"SynthesisPage"))return classContains(component,"Synthesis");
-        if(pageTextEquals(expected,"ExplorationPage"))return classContains(component,"Exploration");
+        if(pageTextEquals(expected,"SynthesisPage"))return classIs(component,"MonoSynthesisPage");
+        if(pageTextEquals(expected,"ExplorationPage"))return classIs(component,"MonoExplorePage");
     }
     return false;
 }

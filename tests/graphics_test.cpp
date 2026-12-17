@@ -25,6 +25,7 @@ constexpr P graphicsSetResolution=0;
 const P graphicsMainCamera=reinterpret_cast<P>(fakeMainCamera);
 constexpr Pin photoPins[]={{0,{}}};constexpr P photoRead=0,photoResize=0;
 }
+void updateUidVisibility(P){}
 #include "graphics.hpp"
 #include "photo.hpp"
 PhotoRect seenPhoto{};const PhotoRect* seenPhotoPointer=nullptr;

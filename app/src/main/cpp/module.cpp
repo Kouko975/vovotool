@@ -71,14 +71,7 @@ bool classIs(P object,const char* name){
     }
     return false;
 }
-bool classContains(P object,const char* needle){
-    P klass=read<P>(object);char actual[128]{};
-    for(P field:{static_cast<P>(0x78),static_cast<P>(0x50)}){
-        P text=read<P>(klass+field);
-        if(readMemory(text,actual,sizeof(actual)-1)&&std::strstr(actual,needle))return true;
-    }
-    return false;
-}
+#include "feature_pins.hpp"
 #include "uid_visibility.hpp"
 #include "crafting.hpp"
 #include "expedition.hpp"
@@ -186,10 +179,14 @@ void tickHook(void* self,void* method){
     entered=true;
     const P b=base.load();
     try {
-        if(b)updateGraphics(b);
+        if(b){
+            updateGraphics(b);
+            updateAvatarFade(b);
+        }
         if(b&&ready(b)&&reinterpret_cast<P>(self)==manager){
             if(enabled){if(!applied||read<int>(manager+0x350)!=1||read<int>(input+0x164)!=2)apply(b);}
-            else restore(b);
+            else if(applied)restore(b);
+            else if(stage==1)stage=4;
             updateLookFactors();
             cursor=read<int>(manager+0x324,1000);inputMode=read<int>(input+0x164,-1);
             updateUidVisibility(b);
@@ -244,11 +241,10 @@ void install(P address){
     std::lock_guard<std::mutex> guard(installMutex);
     if(base||!hookFunction)return;
     base=address;stage=1;
-    bool corePins=true;
-    for(const auto& pin:profile::pins){
-        unsigned char bytes[16]{};
-        if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)){corePins=false;break;}
-    }
+    const bool corePins=pinsMatch(address,profile::corePins);
+    craftVerified=pinsMatch(address,profile::craftPins);
+    dailyVerified=pinsMatch(address,profile::dailyPins);
+    expeditionVerified=pinsMatch(address,profile::expeditionPins);
     bool coreHooks=false;
     if(corePins){
         auto hook=[&](uintptr_t rva,void* replace,void** original){
@@ -273,11 +269,12 @@ void install(P address){
     installAvatarSwitch(address);
     installRegionUnlock(address);
     if(corePins&&coreHooks&&hookFunction((void*)(address+profile::tick),(void*)tickHook,(void**)&originalTick)==0){
-        log("Native hooks installed for pinned 7.3 ARM64 library (full core + features)");
+        log("Native hooks installed for pinned 7.3 ARM64 library (core ready)");
     }else{
-        if(!corePins)log("Core 7.3 pin validation failed; preview hooks remain active");
-        else if(!coreHooks)log("Core 7.3 hook installation failed; preview hooks remain active");
-        else log("Core 7.3 tick hook failed; preview hooks remain active");
+        stage=corePins?-2:-1;
+        if(!corePins)log("Core 7.3 pin validation failed; independent hooks unaffected");
+        else if(!coreHooks)log("Core 7.3 hook installation failed; independent hooks unaffected");
+        else log("Core 7.3 tick hook failed; independent hooks unaffected");
     }
 }
 int findModule(dl_phdr_info* info,size_t,void*){
@@ -365,34 +362,34 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_teamLoa
 extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_configureCraft(JNIEnv*,jclass,jboolean active){craftEnabled=active;}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_qi_vovotool_NativeBridge_craftKey(JNIEnv*,jclass,jboolean down){
     if(!down){craftKeyHeld=false;return true;}
-    if(!enabled||!craftEnabled||stage!=2||!windowFocused)return false;
+    if(!craftVerified||!enabled||!craftEnabled||stage!=2||!windowFocused)return false;
     if(!craftKeyHeld.exchange(true))requestCrafting();
     return true;
 }
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_craftState(JNIEnv* env,jclass){
-    jint values[]={craftStatus.load(),craftEnabled.load()?1:0,static_cast<jint>(craftRequests.load()),static_cast<jint>(craftDispatches.load()),static_cast<jint>(craftOpened.load()),static_cast<jint>(craftRejected.load())};
+    jint values[]={craftVerified?craftStatus.load():-6,craftEnabled.load()?1:0,static_cast<jint>(craftRequests.load()),static_cast<jint>(craftDispatches.load()),static_cast<jint>(craftOpened.load()),static_cast<jint>(craftRejected.load())};
     jintArray result=env->NewIntArray(6);env->SetIntArrayRegion(result,0,6,values);return result;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_configureDaily(JNIEnv*,jclass,jboolean active){dailyEnabled=active;}
 extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_configureExpedition(JNIEnv*,jclass,jboolean active){expeditionEnabled=active;}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_qi_vovotool_NativeBridge_expeditionKey(JNIEnv*,jclass,jboolean down){
     if(!down){expeditionKeyHeld=false;return true;}
-    if(!enabled||!expeditionEnabled||stage!=2||!windowFocused)return false;
+    if(!expeditionVerified||!enabled||!expeditionEnabled||stage!=2||!windowFocused)return false;
     if(!expeditionKeyHeld.exchange(true))requestExpedition();
     return true;
 }
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_expeditionState(JNIEnv* env,jclass){
-    jint values[]={expeditionStatus.load(),expeditionEnabled.load()?1:0,static_cast<jint>(expeditionRequests.load()),static_cast<jint>(expeditionDispatches.load()),static_cast<jint>(expeditionOpened.load()),static_cast<jint>(expeditionRejected.load())};
+    jint values[]={expeditionVerified?expeditionStatus.load():-6,expeditionEnabled.load()?1:0,static_cast<jint>(expeditionRequests.load()),static_cast<jint>(expeditionDispatches.load()),static_cast<jint>(expeditionOpened.load()),static_cast<jint>(expeditionRejected.load())};
     jintArray result=env->NewIntArray(6);env->SetIntArrayRegion(result,0,6,values);return result;
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_qi_vovotool_NativeBridge_dailyKey(JNIEnv*,jclass,jboolean down){
     if(!down){dailyKeyHeld=false;return true;}
-    if(!enabled||!dailyEnabled||stage!=2||!windowFocused)return false;
+    if(!dailyVerified||!enabled||!dailyEnabled||stage!=2||!windowFocused)return false;
     if(!dailyKeyHeld.exchange(true))requestDaily();
     return true;
 }
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_dailyState(JNIEnv* env,jclass){
-    jint values[]={dailyStatus.load(),dailyEnabled.load()?1:0,static_cast<jint>(dailyRequests.load()),static_cast<jint>(dailyCalls.load()),static_cast<jint>(dailyConfirmed.load()),static_cast<jint>(dailyRejected.load())};
+    jint values[]={dailyVerified?dailyStatus.load():-6,dailyEnabled.load()?1:0,static_cast<jint>(dailyRequests.load()),static_cast<jint>(dailyCalls.load()),static_cast<jint>(dailyConfirmed.load()),static_cast<jint>(dailyRejected.load())};
     jintArray result=env->NewIntArray(6);env->SetIntArrayRegion(result,0,6,values);return result;
 }
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_uidState(JNIEnv* env,jclass){

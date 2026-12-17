@@ -16,9 +16,9 @@ std::atomic<int> avatarSwitchToastCaller{0};std::atomic<unsigned long> avatarSwi
 
 // 7.3 check signature gained an explicit output pointer before the two
 // cooldown/state flags. Preserve every register and stack slot verbatim.
-using AvatarSwitchCheck=bool(*)(void*,void*,void*,int*,void*,bool,bool,bool,int,int,void*);
+using AvatarSwitchCheck=bool(*)(void*,void*,void*,int*,int*,bool,bool,bool,int,int,void*);
 AvatarSwitchCheck originalAvatarSwitch=nullptr;
-bool avatarSwitchHook(void* entity,void* target,void* data,int* fail,void* newFlagOut,bool p5,bool p6,bool p7,int a9,int a10,void* method){
+bool avatarSwitchHook(void* entity,void* target,void* data,int* fail,int* contextType,bool p5,bool p6,bool p7,int a9,int a10,void* method){
     avatarSwitchCalls++;
     if(avatarSwitchStatus==1&&avatarSwitchEnabled&&windowFocused&&
        contextPageIs(topUiContext(),u"InLevelMainPage")&&
@@ -26,7 +26,7 @@ bool avatarSwitchHook(void* entity,void* target,void* data,int* fail,void* newFl
        classIs((P)data,"JEEJEJFBFMK")&&!p6){
         p6=true;avatarSwitchOverrides++;
     }
-    bool result=originalAvatarSwitch(entity,target,data,fail,newFlagOut,p5,p6,p7,a9,a10,method);
+    bool result=originalAvatarSwitch(entity,target,data,fail,contextType,p5,p6,p7,a9,a10,method);
     avatarSwitchLastFail=fail?read<int>((P)fail,-1):-1;
     if(result)avatarSwitchAccepted++;
     return result;

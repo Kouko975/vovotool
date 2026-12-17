@@ -1,6 +1,11 @@
 {
   "version": "7.3.0_49735282_49816948",
   "arch": "arm64-v8a",
+  "slots": {
+    "singletonRoot": "0x15cce5e8",
+    "menuTapDownTypeSlot": "0x15ceecb8",
+    "menuTapClickTypeSlot": "0x15ceecc8"
+  },
   "functions": [
     {
       "name": "tick",

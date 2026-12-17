@@ -294,8 +294,9 @@ public final class MainActivity extends Activity {
                 case 2:state.setText("原神已连接 · 原生键鼠已启用");break;
                 case 3:state.setText("原神已连接 · 已恢复输入基线");break;
                 case -10:state.setText("当前原神版本不受支持，未应用修改");break;
-                case -1:state.setText("游戏代码校验失败，未应用修改");break;
-                case -2:case -3:state.setText("本次加载失败，请查看 LSPosed 日志");break;
+                case 4:state.setText("原神已连接 · 原生键鼠未启用");break;
+                case -1:state.setText("核心输入校验失败，原生键鼠不可用");break;
+                case -2:case -3:state.setText("核心输入加载失败，请查看 LSPosed 日志");break;
                 default:state.setText("模块已连接，等待游戏完成加载");
             }
         }else state.setText("等待原神连接 · 请确认 LSPosed 已启用");
@@ -303,7 +304,6 @@ public final class MainActivity extends Activity {
         if(fresh&&sw.length==14){
             if(sw[0]<0)avatarSwitchState.setText("切人冷却适配失败，本次未启用");
             else if(sw[1]==0)avatarSwitchState.setText("切人冷却保持原样");
-            else if(!prefs.getBoolean("enabled",true))avatarSwitchState.setText("快速切人随模块主开关关闭");
             else if(sw[0]==1)avatarSwitchState.setText("快速切人已启用 · 头像倒计时已移除");
             else avatarSwitchState.setText("切人冷却功能等待加载");
         }else avatarSwitchState.setText("切人冷却功能等待游戏连接");
@@ -325,6 +325,7 @@ public final class MainActivity extends Activity {
             switch(u[0]){
                 case 2:uidState.setText("已隐藏 UID");break;
                 case 3:uidState.setText("UID 显示已恢复");break;
+                case -1:uidState.setText("UID 隐藏校验失败，本次未启用");break;
                 case -2:uidState.setText("UID 文字校验失败，本次停止调整");break;
                 case 1:uidState.setText("等待 UID 显示组件");break;
                 default:uidState.setText("UID 隐藏未启用");
@@ -334,6 +335,7 @@ public final class MainActivity extends Activity {
         if(fresh&&craft.length==6){
             if(craft[1]==0)craftState.setText("随身合成台未启用");
             else switch(craft[0]){
+                case -6:craftState.setText("随身合成台适配校验失败，本次未启用");break;
                 case 1:case 2:craftState.setText("正在打开合成界面");break;
                 case 3:craftState.setText("上次已成功打开合成界面");break;
                 case -1:craftState.setText("请回到大世界可操作状态后按 "+craftShortcut());break;
@@ -346,6 +348,7 @@ public final class MainActivity extends Activity {
         if(fresh&&daily.length==6){
             if(daily[1]==0)dailyState.setText("随身日委领取未启用");
             else switch(daily[0]){
+                case -6:dailyState.setText("日委领取适配校验失败，本次未启用");break;
                 case 1:dailyState.setText("正在提交日委领取");break;
                 case 2:dailyState.setText("已调用原生领取，请查看游戏提示或确认界面");break;
                 case 3:dailyState.setText("已确认本次日委奖励领取");break;
@@ -361,6 +364,7 @@ public final class MainActivity extends Activity {
         if(fresh&&expedition.length==6){
             if(expedition[1]==0)expeditionState.setText("随身探索派遣未启用");
             else switch(expedition[0]){
+                case -6:expeditionState.setText("探索派遣适配校验失败，本次未启用");break;
                 case 1:case 2:expeditionState.setText("正在打开探索派遣界面");break;
                 case 3:expeditionState.setText("上次已成功打开探索派遣界面");break;
                 case -1:expeditionState.setText("请回到大世界可操作状态后按 "+expeditionShortcut());break;
