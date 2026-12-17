@@ -19,12 +19,12 @@ void mapTouchesHook(void* self,bool realTouch,int count,void* method){
     P page=0;
     bool map=false;
     if(mapMouseStatus==1&&enabled&&applied&&windowFocused&&realTouch&&!captured&&cursor==1000&&
-       read<int>(input+0x1a4)==2&&read<P>(input+0x40)==(P)self&&classIs((P)self,"EasyTouch")){
+       read<int>(input+0x164)==2&&read<P>(input+0x78)==(P)self&&classIs((P)self,"EasyTouch")){
         const P top=topUiContext();
-        std::u16string name;
-        if(contextPageName(top,name)&&!name.empty()&&name!=u"InLevelMainPage"){
+        const P component=top?read<P>(top+0xe0):0;
+        if(component&&!classIs(component,"MonoInLevelMainPage")){
             // The known map page can also forward taps without the drag-only pins.
-            map=name==u"InLevelMapPage";
+            map=classIs(component,"MonoInLevelMapPage");
             if(map||(menuDragReady&&menuOwnsCursor((void*)top,nullptr)))page=top;
         }
     }

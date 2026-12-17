@@ -7,8 +7,8 @@ std::atomic<int64_t> dailyRequestedAt{0};
 int64_t dailyLastCall=0,dailyAwaitUntil=0;
 P dailyAwaitObject=0;
 P dailyModule(P b){
-    const P object=read<P>(read<P>(b+profile::singletonRoot)+0xbed0);
-    return classIs(object,"PBICDDIHDAP")?object:0;
+    const P object=read<P>(read<P>(b+profile::singletonRoot)+0xcf30);
+    return classIs(object,"ANNKJBFJBDA")?object:0;
 }
 bool dailyRewardTaken(P b,P object){
     return reinterpret_cast<bool(*)(void*,void*)>(b+profile::dailyRewardTaken)(reinterpret_cast<void*>(object),nullptr);
@@ -40,7 +40,7 @@ void updateDaily(P b){
     if(!object){rejectDaily(-2);return;}
     if(dailyRewardTaken(b,object)){dailyStatus=4;dailyBusy=false;return;}
     dailyLastCall=now;dailyCalls++;dailyStatus=2;dailyAwaitObject=object;dailyAwaitUntil=now+30000;
-    using Callback=void(*)(void*,int,void*);
+    using Callback=bool(*)(void*,int,void*);
     reinterpret_cast<Callback>(b+profile::dailyClaimCallback)(reinterpret_cast<void*>(object),0,nullptr);
     log("Original daily dialogue callback invoked once; awaiting confirmation or server feedback");
 }

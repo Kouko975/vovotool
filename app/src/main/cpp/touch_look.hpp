@@ -15,16 +15,16 @@ bool correctNormalTouch(bool pcWorld,bool recentTouch,bool normalCamera,float& y
 void touchRotateHook(void* self,float x,float y,void* method){
     touchLookCalls++;
     const bool pcWorld=touchLookStatus==1&&enabled&&applied&&windowFocused&&cursor==-1&&
-        read<int>(input+0x1a4)==2&&classIs((P)self,"MonoInputEasyTouch_H4");
+        read<int>(input+0x164)==2&&classIs((P)self,"MonoInputEasyTouch_H4");
     if(pcWorld&&nowMs()<touchLookUntil){
         const P root=read<P>(base.load()+profile::singletonRoot);
-        const P cameraManager=read<P>(root+0x9070);
-        const P camera=classIs(cameraManager,"LFEMMJADHPE")?read<P>(cameraManager+0x50):0;
-        const P controller=classIs(camera,"BDBIBJBCPOJ")?read<P>(camera+0x508):0;
-        const P state=classIs(controller,"BGMCJLBBGJF")?read<P>(controller+0x9a8):0;
+        const P cameraManager=read<P>(root+0x9200);
+        const P camera=classIs(cameraManager,"IGCKGGHDHKB")?read<P>(cameraManager+0x48):0;
+        const P controller=classIs(camera,"FHCMIBMLCDE")?read<P>(camera+0x528):0;
+        const P state=classIs(controller,"HHIKNMLNICD")?read<P>(controller+0xcf8):0;
         // Select the normal controller implementation, across worlds/domains.
         // Aiming and other camera implementations retain their native input.
-        const bool normal=classIs(state,"KBAKEOHEJKN")&&classIs(read<P>(state+0x1a0),"DBOLJJLIEJI");
+        const bool normal=classIs(state,"PEGECPHAPNC")&&classIs(read<P>(state+0x1a0),"FNGDMBOADBN");
         if(correctNormalTouch(pcWorld,true,normal,y))touchLookCorrections++;
     }
     originalTouchRotate(self,x,y,method);

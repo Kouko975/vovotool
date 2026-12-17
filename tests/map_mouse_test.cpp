@@ -20,6 +20,8 @@ template<class T>T read(P p,T fallback={}){if(p+sizeof(T)>sizeof(memory))return 
 template<class T>void write(P p,T v){assert(p+sizeof(T)<=sizeof(memory));std::memcpy(memory+p,&v,sizeof(v));}
 bool readMemory(P p,void* v,size_t n){if(p+n>sizeof(memory))return false;std::memcpy(v,memory+p,n);return true;}
 bool classIs(P p,const char* n){
+    if(p==mapPage)return !std::strcmp(n,"MonoInLevelMapPage");
+    if(p==mainPage)return !std::strcmp(n,"MonoInLevelMainPage");
     return (p==0x400&&!std::strcmp(n,"EasyTouch"))||
            (p==fingerArray&&!std::strcmp(n,"Finger[]"))||
            ((p==mouseFinger||p==touchFinger)&&!std::strcmp(n,"Finger"))||
@@ -30,18 +32,6 @@ bool classIs(P p,const char* n){
 }
 int64_t nowMs(){return 100;}
 P topUiContext(){return topPage;}
-bool contextPageName(P page,std::u16string& name){
-    switch(page){
-        case mapPage:name=u"InLevelMapPage";return true;
-        case characterPage:case anotherCharacterPage:name=u"CharacterPage";return true;
-        case previewPage:name=u"PreviewPage";return true;
-        case activityPage:name=u"ActivityPage";return true;
-        case codexPage:name=u"CodexPage";return true;
-        case mainPage:name=u"InLevelMainPage";return true;
-        case inheritedCursorPage:name=u"OverlayPage";return true;
-        default:return false;
-    }
-}
 namespace profile {
 struct Pin {P rva;unsigned char bytes[16];};
 constexpr Pin mapMousePins[]={{0,{}}},menuMousePins[]={{0x3c,{1}}};
@@ -116,7 +106,9 @@ void move(float x,float y){pointer={x,y,0};held=true;down=up=false;}
 void release(){down=held=false;up=true;}
 void beginDrag(){press(30,40);expectNative();move(38,46);expectConverted();}
 int main(){
-    write<P>(input+0x40,0x400);write<int>(input+0x1a4,2);write<uint8_t>(0x429,1);
+    for(P page:{mapPage,characterPage,anotherCharacterPage,previewPage,activityPage,mainPage,inheritedCursorPage,codexPage})
+        write<P>(page+0xe0,page);
+    write<P>(input+0x78,0x400);write<int>(input+0x164,2);write<uint8_t>(0x429,1);
     originalMapTouches=original;mapMouseHeld=heldFn;mapMouseDown=downFn;mapMouseUp=upFn;mapMouseStatus=1;
     write<P>(0x400+easyTouchFingers,fingerArray);write<int>(fingerArray+0x18,100);
     write<float>(0x400+stationaryTolerance,5);
@@ -163,8 +155,8 @@ int main(){
     enabled=false;expectNative();enabled=true;
     applied=false;expectNative();applied=true;
     windowFocused=false;expectNative();windowFocused=true;
-    write<int>(input+0x1a4,0);expectNative();write<int>(input+0x1a4,2);
-    write<P>(input+0x40,0);expectNative();write<P>(input+0x40,0x400);
+    write<int>(input+0x164,0);expectNative();write<int>(input+0x164,2);
+    write<P>(input+0x78,0);expectNative();write<P>(input+0x78,0x400);
     mapMouseStatus=-1;expectNative();mapMouseStatus=1;
     move(60,70);expectNative();
 

@@ -2,15 +2,19 @@
 
 # 开发记录与构建说明
 
-当前版本：**0.1.34**。适配国服 `com.miHoYo.Yuanshen`，版本 `7.2.0_48751704_49008628`，ARM64。
+当前版本：**0.1.34**。适配国服 `com.miHoYo.Yuanshen`，版本 `7.3.0_49735282_49816948`，ARM64。
 
-0.1.34 新增「解除HyperOS对于原神的帧率限制」开关，仅 HyperOS 显示，默认关闭。开启后模块在 `com.miui.powerkeeper` 进程挂接 `DisplayFrameSetting` 的 `setScreenEffect` 与 `applyFpsViaPowerkeeper`，把图形设置中的帧率上限映射为系统刷新率策略：「跟随游戏」取面板最高刷新率，显式档位按 `min(所选, 面板最高)` 应用，不高于 60 FPS 时不干预。PowerKeeper 只能通过独立的 `system_fps` 查询读取 `enabled`、`system_fps_unlock`、`target_fps` 三列，不触发代理服务；原配置接口恢复为仅原神可读。非 HyperOS 不安装 Hook，保存时也不会写入开启状态。状态回显与实机验证范围见 [系统帧率限制解除](system-fps-unlock.md)。
+未发布（7.3 适配）：native ARM64 偏移、类名与字段重新定位到国服 `7.3.0_49735282_49816948`，共 92 组 16 字节指纹；移除 `XposedEntry` 对 `versionName` 的精确限制，此后新版本仍会加载模块，由各功能自己的指纹校验决定是否启用。完整核心（PC 界面/原生键鼠、自动捕获、切人冷却、区域解锁）与全部画面、视角、地图/菜单鼠标、合成/探索/每日、扫码登录功能已在新版本实机验证，详见 [7.3 适配记录](7.3-adaptation.md)。
+
+0.1.34 新增「解除HyperOS对于原神的帧率限制」开关，仅 HyperOS 显示，默认关闭。开启后模块在 `com.miui.powerkeeper` 进程挂接 `DisplayFrameSetting` 的 `setScreenEffect` 与 `applyFpsViaPowerkeeper`，把图形设置中的帧率上限映射为系统刷新率策略：「跟随游戏」取面板最高刷新率，显式档位按 `min(所选, 面板最高)` 应用，不高于 60 FPS 时不干预。PowerKeeper 只能通过独立的 `system_fps` 查询读取 `active`、`target_fps` 两列，不触发代理服务；原配置接口恢复为仅原神可读。非 HyperOS 不安装 Hook，保存时也不会写入开启状态。状态回显与实机验证范围见 [系统帧率限制解除](system-fps-unlock.md)。
 
 0.1.34 修复角色详情和圣遗物的鼠标拖动，并为图鉴首页立体分类等使用同类手势的菜单补齐点按。普通按钮继续使用原鼠标路径，大世界地图仍支持拖动和空白处标记。详见 [菜单鼠标输入记录](map-mouse-input.md)。
 
 0.1.34 修复组合键盘按住左 Alt 时指针提前重获捕获、鼠标仍转动视角的问题。详见 [左 Alt 指针捕获记录](left-alt-pointer-capture.md)。
 
-0.1.30 新增「取消切换角色冷却（实验）」独立开关，位于反角色虚化下方，默认关闭。开启后在大世界支持快速切人并移除头像倒计时；保存后约 1 秒生效，无需重启游戏，关闭后恢复原检查与倒计时，关闭模块主开关也会停止覆盖。当前设备已实测约 190 毫秒间隔连续切换，用户确认快速切人、倒计时移除及重复按当前角色键正常；约 100 毫秒的极短间隔仍观测过游戏拒绝，不能保证任意频率均成功。详见 [切人冷却研究记录](avatar-switch-cooldown-research.md)。
+未发布：「反角色虚化」「隐藏 UID」「取消切换角色冷却」「取消队伍读条」不再要求开启「启用 PC 界面与原生键鼠」，只受各自开关控制。该开关继续控制键鼠输入、PC 界面、地图鼠标、快捷键与区域解锁。原生条件判断及 `tests/avatar_fade_test.cpp`、`tests/avatar_switch_test.cpp`、`tests/team_loading_test.cpp` 已同步更新，三组用例通过；尚未实机验证非 PC 界面模式下的显示效果。
+
+0.1.30 新增「取消切换角色冷却（实验）」独立开关，位于反角色虚化下方，默认关闭。开启后在大世界支持快速切人并移除头像倒计时；保存后约 1 秒生效，无需重启游戏，关闭后恢复原检查与倒计时。当前设备已实测约 190 毫秒间隔连续切换，用户确认快速切人、倒计时移除及重复按当前角色键正常；约 100 毫秒的极短间隔仍观测过游戏拒绝，不能保证任意频率均成功。详见 [切人冷却研究记录](avatar-switch-cooldown-research.md)。
 
 0.1.29 新增「反角色虚化（镜头靠近时保持可见）」开关，单独调整镜头可见度系数，可在游戏运行时开关。用户确认连续移动镜头不再瞬间虚化，实机开关恢复验证通过。详见 [角色虚化适配记录](avatar-fade.md)。
 
@@ -33,7 +37,7 @@
 
 主开关控制原生键鼠及 PC UI。镜头操作时自动捕获指针，地图/菜单显示指针时自动释放。镜头基础倍率默认 **0.02**；触控板独立转换倍率默认 **0.25**，可在模块页面分别调整。
 
-「隐藏 UID（右下角及派蒙菜单）」可在游戏运行中切换，约 1 秒生效；关闭时恢复各组件原来的显示文字。关闭模块主开关也会恢复 UID 显示。当前匹配右下角 HUD 的 `TxtUID` 和派蒙菜单的 `PlayerID` 文字，并隐藏派蒙菜单的 UID 外框及标签所在节点；其他页面未逐一适配。
+「隐藏 UID（右下角及派蒙菜单）」可在游戏运行中切换，约 1 秒生效；关闭时恢复各组件原来的显示文字。当前匹配右下角 HUD 的 `TxtUID` 和派蒙菜单的 `PlayerID` 文字，并隐藏派蒙菜单的 UID 外框及标签所在节点；其他页面未逐一适配。
 
 「随身合成台」默认开启，默认快捷键为 **F8**。点击「设置快捷键」后，按下要使用的普通按键或 Ctrl、Alt、Shift 组合键即可保存，按 Esc 取消；切到其他应用会取消录制。保存后约 1 秒在游戏中生效。在大世界可操作的主页面按所选快捷键打开游戏原生合成界面，用 **Esc** 正常退出。已有菜单、对话或合成页面打开时不重复进入；切到其他窗口、关闭该开关或模块主开关时不处理快捷键。配方和材料限制继续由游戏处理。
 
@@ -77,7 +81,7 @@
 
 ## 0.1.10：隐藏菜单 UID 外框
 
-从菜单 `PlayerID` 沿父节点逐级验证完整路径 `/Canvas/Pages/PlayerProfilePage/GrpProfile/Right/GrpPlayerCard/UID/Layout/PlayerID`，只对其中独立的 `UID` GameObject 调用 `SetActive(false)`，同时隐藏其标签、边框与子内容。头像、冒险等阶等其他资料不属于此节点。关闭隐藏或模块主开关后恢复原来的 activeSelf 状态及文字。
+从菜单 `PlayerID` 沿父节点逐级验证完整路径 `/Canvas/Pages/PlayerProfilePage/GrpProfile/Right/GrpPlayerCard/UID/Layout/PlayerID`，只对其中独立的 `UID` GameObject 调用 `SetActive(false)`，同时隐藏其标签、边框与子内容。头像、冒险等阶等其他资料不属于此节点。关闭隐藏后恢复原来的 activeSelf 状态及文字。
 
 新增接口纳入当前版本代码指纹校验。节点开关在游戏 Tick 执行，避开文字网格重建阶段；Unity 生命周期若同步进入 Text hook，使用可重入互斥锁处理。原生对象身份失效后停止使用旧节点并等待重新发现。
 
@@ -180,7 +184,7 @@ py D:\code\gi\vovotool\tools\build.py
 
 `setup_toolchain.py` 使用 Android 官方仓库的 build-tools 35.0.0、平台 35、NDK r27c，并验证官方元数据中的 SHA-1。JDK 为便携 Corretto 21。Xposed API 82 JAR 为仅编译依赖，来自 Maven 镜像，校验 SHA-256，未打包进模块 APK。
 
-`generate_profile.py` 在存在相邻 `android-input-research/libyuanshen.so` 时从中读取函数指纹；不存在时使用仓库内的 `profile.hpp` 与 `profile.json`。原始游戏库不随工程或 APK 分发。重新适配版本时应提供对应二进制并核对 profile。
+构建时由 `tools/generate_profile.py` 根据已审核的 `profile.json` 生成 `profile.hpp`。原始游戏库不随工程或 APK 分发。重新适配时应核对对应二进制和对象布局，更新版本、槽位、函数地址与指纹。测试方法见 [7.3 适配记录](7.3-adaptation.md)。
 
 构建使用 NDK clang++、javac、D8、aapt2、zipalign 和 apksigner。原生段及 APK 按 16KB 页对齐；输出 APK 经 v2/v3 签名校验。当前为本地开发签名，私钥在 `signing/`，该目录不纳入版本控制。
 

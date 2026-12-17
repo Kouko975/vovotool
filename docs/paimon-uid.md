@@ -10,7 +10,7 @@
 /Canvas/Pages/PlayerProfilePage/GrpProfile/Right/GrpPlayerCard/UID/Layout/PlayerID
 ```
 
-0.1.10 逐级校验这条完整路径后，隐藏 `UID` GameObject。该节点包含菜单 UID 数字、标签、外框和复制按钮，头像、冒险等阶等其他资料位于节点之外。首次调整前记录 activeSelf，关闭隐藏或关闭模块主开关时恢复原来的状态。不改账号 UID、复制回调、游戏资源或分区。
+0.1.10 逐级校验这条完整路径后，隐藏 `UID` GameObject。该节点包含菜单 UID 数字、标签、外框和复制按钮，头像、冒险等阶等其他资料位于节点之外。首次调整前记录 activeSelf，关闭隐藏时恢复原来的状态。不改账号 UID、复制回调、游戏资源或分区。
 
 0.1.11 移除菜单 `PlayerID` 的单独文字替换：它仅作为定位父节点的入口，识别后交给 `groupOnly` 分支，原始 setter 和网格生成保持原参数。不会保存菜单 UID 原文，也不会清空或恢复其 Text 字段。路径校验不符时不调整菜单；HUD 的独立文字隐藏逻辑继续保留。0.1.10 同时调整菜单文字与父节点的做法属于已删除的重复操作。
 

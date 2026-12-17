@@ -7,21 +7,27 @@ std::atomic<int64_t> craftRequestedAt{0};
 int64_t craftLastDispatch=0,craftAwaitUntil=0;
 
 P topUiContext(){
-    const P stack=read<P>(manager+0x200);
+    const P stack=read<P>(manager+0x190);
     if(!classIs(stack,"Stack`1"))return 0;
     const P items=read<P>(stack+0x18);
-    const int count=read<int>(stack+0x24),capacity=read<int>(items+0x18);
+    const int count=read<int>(stack+0x20),capacity=read<int>(items+0x18);
     if(count<1||count>32||capacity<count||capacity>128)return 0;
     return read<P>(items+0x20+(count-1)*sizeof(P));
 }
-bool contextPageName(P context,std::u16string& name){
-    if(!context)return false;
-    const P descriptor=read<P>(context+0x130);
-    return classIs(descriptor,"DJJPPIKOCAC")&&readManagedText(read<P>(descriptor+0x10),name);
+bool pageTextEquals(const char16_t* expected,const char* name){
+    while(*expected&&*name&&*expected==static_cast<unsigned char>(*name)){expected++;name++;}
+    return !*expected&&!*name;
 }
 bool contextPageIs(P context,const char16_t* expected){
-    std::u16string name;
-    return contextPageName(context,name)&&name==expected;
+    if(!context)return false;
+    const P component=read<P>(context+0xe0);
+    if(component){
+        if(pageTextEquals(expected,"InLevelMainPage"))return classIs(component,"MonoInLevelMainPage");
+        if(pageTextEquals(expected,"InLevelMapPage"))return classIs(component,"MonoInLevelMapPage");
+        if(pageTextEquals(expected,"SynthesisPage"))return classIs(component,"MonoSynthesisPage");
+        if(pageTextEquals(expected,"ExplorationPage"))return classIs(component,"MonoExplorePage");
+    }
+    return false;
 }
 void requestCrafting(){
     craftRequests++;

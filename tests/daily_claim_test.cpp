@@ -12,12 +12,12 @@ bool moduleValid=true,pageMain=true,rewardTaken=false;
 int callbackCount=0;
 int64_t nowMs(){return clockValue;}
 void log(const char*){}
-template<class T>T read(P address){return static_cast<T>(address==0x100?0x1000:address==0xced0?0x2000:0);}
-bool classIs(P object,const char* name){return moduleValid&&object==0x2000&&std::strcmp(name,"PBICDDIHDAP")==0;}
+template<class T>T read(P address){return static_cast<T>(address==0x100?0x1000:address==0xdf30?0x2000:0);}
+bool classIs(P object,const char* name){return moduleValid&&object==0x2000&&std::strcmp(name,"ANNKJBFJBDA")==0;}
 P topUiContext(){return 1;}
 bool contextPageIs(P,const char16_t*){return pageMain;}
 bool rewardGetter(void* object,void*){assert(reinterpret_cast<P>(object)==0x2000);return rewardTaken;}
-void callback(void* object,int index,void* method){assert(reinterpret_cast<P>(object)==0x2000&&index==0&&!method);callbackCount++;}
+bool callback(void* object,int index,void* method){assert(reinterpret_cast<P>(object)==0x2000&&index==0&&!method);callbackCount++;return true;}
 namespace profile {
 constexpr P singletonRoot=0x100;
 const P dailyRewardTaken=reinterpret_cast<P>(&rewardGetter),dailyClaimCallback=reinterpret_cast<P>(&callback);

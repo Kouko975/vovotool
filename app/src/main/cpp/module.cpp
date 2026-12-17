@@ -63,10 +63,15 @@ bool readMemory(P p,void* dst,size_t n){
 template<class T>T read(P p,T fallback={}){T v;return readMemory(p,&v,sizeof(v))?v:fallback;}
 template<class T>void write(P p,T value){std::memcpy(reinterpret_cast<void*>(clean(p)),&value,sizeof(value));}
 bool classIs(P object,const char* name){
-    P klass=read<P>(object),text=read<P>(klass+0x50);char actual[80]{};
+    P klass=read<P>(object);char actual[80]{};
     const size_t length=std::strlen(name)+1;
-    return length<sizeof(actual)&&readMemory(text,actual,length)&&std::memcmp(actual,name,length)==0;
+    for(P field:{static_cast<P>(0x78),static_cast<P>(0x50)}){
+        P text=read<P>(klass+field);
+        if(length<sizeof(actual)&&readMemory(text,actual,length)&&std::memcmp(actual,name,length)==0)return true;
+    }
+    return false;
 }
+#include "feature_pins.hpp"
 #include "uid_visibility.hpp"
 #include "crafting.hpp"
 #include "expedition.hpp"
@@ -81,14 +86,14 @@ bool classIs(P object,const char* name){
 #include "avatar_switch.hpp"
 #include "region_unlock.hpp"
 bool ready(P b){
-    if((read<uint8_t>(b+0x158099bc)&1)==0)return false;
     P root=read<P>(b+profile::singletonRoot);
-    P m=read<P>(root+0x8bc0),i=read<P>(root+0x8e20),s=read<P>(root+0x1030),v=read<P>(root+0xf48);
-    P p=read<P>(v+0x88),k=read<P>(s+0x58),mou=read<P>(s+0x30),bind=read<P>(i+0x20);
-    if(!classIs(m,"BOMCNPDGJOP")||!classIs(i,"MHCNPJOGAGH")||!classIs(bind,"JGAPEPKBJJP")||
-       !classIs(v,"ConfigVars")||!classIs(p,"PlatformVars")||!classIs(k,"Keyboard")||!classIs(mou,"Mouse"))return false;
-    P source=read<P>(mou+0x148),keys=read<P>(k+0x100);
-    if(!classIs(source,"UnityUnifiedMouseSource")||!classIs(keys,"UnityUnifiedKeyboardSource")||!classIs(read<P>(bind+0xa0),"Player"))return false;
+    if(!root)return false;
+    P m=read<P>(root+0x9110),i=read<P>(root+0x8f30),v=read<P>(root+0xf18),objA=read<P>(root+0xeb8);
+    if(!classIs(m,"IPMOMCBHCEE")||!classIs(i,"OGFHCKBNINB")||!classIs(v,"ConfigVars")||!objA)return false;
+    P p=read<P>(v+0x88),bind=read<P>(i+0xb8),k=read<P>(root+0x10c0),mou=read<P>(objA+0xc8);
+    if(!classIs(p,"PlatformVars")||!classIs(bind,"IAIBEHLKPBO")||!classIs(k,"Keyboard")||!classIs(mou,"Mouse"))return false;
+    P source=read<P>(mou+0x150),keys=read<P>(k+0x100);
+    if(!classIs(source,"UnityUnifiedMouseSource")||!classIs(keys,"UnityUnifiedKeyboardSource")||!classIs(read<P>(bind+0x40),"Player"))return false;
     manager=m;input=i;binding=bind;platform=p;keyboard=k;mouse=mou;mouseSource=source;keyboardSource=keys;return true;
 }
 void apply(P b){
@@ -96,7 +101,7 @@ void apply(P b){
     applyCalls++;
     if(!applied){
         if(!inputBaselineSaved){
-            baseline={read<int>(manager+0x370),read<int>(input+0x1a4),read<uint8_t>(platform+0x10),read<uint8_t>(platform+0x11),read<uint8_t>(keyboard+0xcd),read<uint8_t>(mouse+0xcd)};
+            baseline={read<int>(manager+0x350),read<int>(input+0x164),read<uint8_t>(platform+0x10),read<uint8_t>(platform+0x11),read<uint8_t>(keyboard+0xd5),read<uint8_t>(mouse+0xd5)};
             inputBaselineSaved=true;
         }
         // A main page created for mobile retains its controls and cursor policy
@@ -115,13 +120,13 @@ void apply(P b){
     setController(reinterpret_cast<void*>(keyboard),true,nullptr);
     setController(reinterpret_cast<void*>(mouse),true,nullptr);
     originalDeviceSetter(reinterpret_cast<void*>(manager),1,true,nullptr);
-    write<int>(input+0x1a4,2);
+    write<int>(input+0x164,2);
     reinterpret_cast<MapsSetter>(b+profile::selectMaps)(reinterpret_cast<void*>(binding),2,nullptr);
     applied=true;stage=2;log("PC UI and Rewired keyboard/mouse rule set applied");
 }
 void restore(P b){
     if(!applied)return;
-    write<int>(input+0x1a4,baseline.mode);
+    write<int>(input+0x164,baseline.mode);
     reinterpret_cast<MapsSetter>(b+profile::selectMaps)(reinterpret_cast<void*>(binding),baseline.mode,nullptr);
     originalDeviceSetter(reinterpret_cast<void*>(manager),baseline.device,true,nullptr);
     reinterpret_cast<ControllerSetter>(b+profile::setController)(reinterpret_cast<void*>(keyboard),baseline.keyboard!=0,nullptr);
@@ -129,7 +134,7 @@ void restore(P b){
     write<uint8_t>(platform+0x10,baseline.disableKeyboard);write<uint8_t>(platform+0x11,baseline.disableMouse);
     restoreLookFactors();applied=false;inputBaselineSaved=false;inputApplyRetryAt=0;stage=3;captured=false;log("Runtime input baseline restored");
 }
-bool pcModeLocked(){return focusGuard&&enabled&&stage==2&&applied&&read<int>(manager+0x370,-1)==1&&read<int>(input+0x1a4,-1)==2;}
+bool pcModeLocked(){return focusGuard&&enabled&&stage==2&&applied&&read<int>(manager+0x350,-1)==1&&read<int>(input+0x164,-1)==2;}
 void deviceSetterHook(void* self,int device,bool refresh,void* method){
     deviceRequests++;lastDevice=device;
     if(reinterpret_cast<P>(self)==manager&&device!=1&&pcModeLocked()){
@@ -174,13 +179,16 @@ void tickHook(void* self,void* method){
     entered=true;
     const P b=base.load();
     try {
-        if(b)updateGraphics(b);
-        if(b&&ready(b)&&reinterpret_cast<P>(self)==manager){
-            if(enabled){if(!applied||read<int>(manager+0x370)!=1||read<int>(input+0x1a4)!=2)apply(b);}
-            else restore(b);
-            updateLookFactors();
+        if(b){
+            updateGraphics(b);
             updateAvatarFade(b);
-            cursor=read<int>(manager+0x340,1000);inputMode=read<int>(input+0x1a4,-1);
+        }
+        if(b&&ready(b)&&reinterpret_cast<P>(self)==manager){
+            if(enabled){if(!applied||read<int>(manager+0x350)!=1||read<int>(input+0x164)!=2)apply(b);}
+            else if(applied)restore(b);
+            else if(stage==1)stage=4;
+            updateLookFactors();
+            cursor=read<int>(manager+0x324,1000);inputMode=read<int>(input+0x164,-1);
             updateUidVisibility(b);
             updateCrafting(b);
             updateExpedition(b);
@@ -202,7 +210,7 @@ void mouseHook(void* self,void* data,void* method){
         std::lock_guard<std::mutex> guard(inputMutex);
         values[0]=relativeX;values[1]=relativeY;values[2]=scrollY;values[3]=scrollX;
         relativeX=relativeY=scrollY=scrollX=0;
-        P buttonsArray=read<P>(reinterpret_cast<P>(data)+0x10);
+        P buttonsArray=read<P>(reinterpret_cast<P>(data)+0x28);
         if(classIs(buttonsArray,"Boolean[]")&&read<int>(buttonsArray+0x18)==7){
             const unsigned current=buttons|pendingButtons;pendingButtons=0;
             for(unsigned n=0;n<7;n++)write<uint8_t>(buttonsArray+0x20+n,(current>>n)&1);
@@ -215,7 +223,7 @@ void mouseHook(void* self,void* data,void* method){
 void keyboardHook(void* self,void* data,void* method){
     originalKeyboard(self,data,method);
     if(!enabled||!applied||reinterpret_cast<P>(self)!=keyboardSource)return;
-    P keys=read<P>(reinterpret_cast<P>(data)+0x10),map=read<P>(keyboard+0x108);
+    P keys=read<P>(reinterpret_cast<P>(data)+0x28),map=read<P>(keyboard+0x108);
     if(!classIs(keys,"Boolean[]")||!classIs(map,"Int32[]"))return;
     int count=read<int>(keys+0x18),length=read<int>(map+0x18);
     if(count!=132||length<=271||length>512)return;
@@ -232,17 +240,42 @@ void keyboardHook(void* self,void* data,void* method){
 void install(P address){
     std::lock_guard<std::mutex> guard(installMutex);
     if(base||!hookFunction)return;
-    for(const auto& pin:profile::pins){unsigned char bytes[16];
-        if(!readMemory(address+pin.rva,bytes,16)||std::memcmp(bytes,pin.bytes,16)!=0){stage=-1;log("Version/code fingerprint mismatch; no hooks installed");return;}}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::setDevice),reinterpret_cast<void*>(deviceSetterHook),reinterpret_cast<void**>(&originalDeviceSetter))!=0){stage=-2;log("UI device guard installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::switchInputMode),reinterpret_cast<void*>(modeSwitchHook),reinterpret_cast<void**>(&originalModeSwitch))!=0){stage=-2;log("Input mode guard installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::uidTextSetter),reinterpret_cast<void*>(uidTextHook),reinterpret_cast<void**>(&originalUidText))!=0){stage=-2;log("UID text hook installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::textPopulateMesh),reinterpret_cast<void*>(uidMeshHook),reinterpret_cast<void**>(&originalTextMesh))!=0){stage=-2;log("UID discovery hook installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::escapeRoutePredicate),reinterpret_cast<void*>(escapeRouteHook),reinterpret_cast<void**>(&originalEscapeRoute))!=0){stage=-2;log("Escape route hook installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::keyboardUpdate),reinterpret_cast<void*>(keyboardHook),reinterpret_cast<void**>(&originalKeyboard))!=0){stage=-2;log("Keyboard hook installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::mouseUpdate),reinterpret_cast<void*>(mouseHook),reinterpret_cast<void**>(&originalMouse))!=0){stage=-2;log("Mouse hook installation failed");return;}
-    if(hookFunction(reinterpret_cast<void*>(address+profile::tick),reinterpret_cast<void*>(tickHook),reinterpret_cast<void**>(&originalTick))!=0){stage=-2;log("Tick hook installation failed");return;}
-    base=address;stage=1;installLookFactors(address);installTouchLook(address);installMapMouse(address);installTeamLoading(address);installAvatarFade(address);installAvatarSwitch(address);installPhoto(address);installGraphics(address);installRegionUnlock(address);log("Native hooks installed for pinned 7.2 ARM64 library");
+    base=address;stage=1;
+    const bool corePins=pinsMatch(address,profile::corePins);
+    craftVerified=pinsMatch(address,profile::craftPins);
+    dailyVerified=pinsMatch(address,profile::dailyPins);
+    expeditionVerified=pinsMatch(address,profile::expeditionPins);
+    bool coreHooks=false;
+    if(corePins){
+        auto hook=[&](uintptr_t rva,void* replace,void** original){
+            return hookFunction((void*)(address+rva),replace,original)==0;
+        };
+        bool ok=true;
+        ok=hook(profile::setDevice,(void*)deviceSetterHook,(void**)&originalDeviceSetter)&&ok;
+        ok=hook(profile::switchInputMode,(void*)modeSwitchHook,(void**)&originalModeSwitch)&&ok;
+        ok=hook(profile::escapeRoutePredicate,(void*)escapeRouteHook,(void**)&originalEscapeRoute)&&ok;
+        ok=hook(profile::mouseUpdate,(void*)mouseHook,(void**)&originalMouse)&&ok;
+        ok=hook(profile::keyboardUpdate,(void*)keyboardHook,(void**)&originalKeyboard)&&ok;
+        coreHooks=ok;
+    }
+    installPhoto(address);
+    installGraphics(address);
+    installUid(address);
+    installLookFactors(address);
+    installTouchLook(address);
+    installMapMouse(address);
+    installAvatarFade(address);
+    installTeamLoading(address);
+    installAvatarSwitch(address);
+    installRegionUnlock(address);
+    if(corePins&&coreHooks&&hookFunction((void*)(address+profile::tick),(void*)tickHook,(void**)&originalTick)==0){
+        log("Native hooks installed for pinned 7.3 ARM64 library (core ready)");
+    }else{
+        stage=corePins?-2:-1;
+        if(!corePins)log("Core 7.3 pin validation failed; independent hooks unaffected");
+        else if(!coreHooks)log("Core 7.3 hook installation failed; independent hooks unaffected");
+        else log("Core 7.3 tick hook failed; independent hooks unaffected");
+    }
 }
 int findModule(dl_phdr_info* info,size_t,void*){
     const char* name=info->dlpi_name;
@@ -329,34 +362,34 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_teamLoa
 extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_configureCraft(JNIEnv*,jclass,jboolean active){craftEnabled=active;}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_qi_vovotool_NativeBridge_craftKey(JNIEnv*,jclass,jboolean down){
     if(!down){craftKeyHeld=false;return true;}
-    if(!enabled||!craftEnabled||stage!=2||!windowFocused)return false;
+    if(!craftVerified||!enabled||!craftEnabled||stage!=2||!windowFocused)return false;
     if(!craftKeyHeld.exchange(true))requestCrafting();
     return true;
 }
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_craftState(JNIEnv* env,jclass){
-    jint values[]={craftStatus.load(),craftEnabled.load()?1:0,static_cast<jint>(craftRequests.load()),static_cast<jint>(craftDispatches.load()),static_cast<jint>(craftOpened.load()),static_cast<jint>(craftRejected.load())};
+    jint values[]={craftVerified?craftStatus.load():-6,craftEnabled.load()?1:0,static_cast<jint>(craftRequests.load()),static_cast<jint>(craftDispatches.load()),static_cast<jint>(craftOpened.load()),static_cast<jint>(craftRejected.load())};
     jintArray result=env->NewIntArray(6);env->SetIntArrayRegion(result,0,6,values);return result;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_configureDaily(JNIEnv*,jclass,jboolean active){dailyEnabled=active;}
 extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_configureExpedition(JNIEnv*,jclass,jboolean active){expeditionEnabled=active;}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_qi_vovotool_NativeBridge_expeditionKey(JNIEnv*,jclass,jboolean down){
     if(!down){expeditionKeyHeld=false;return true;}
-    if(!enabled||!expeditionEnabled||stage!=2||!windowFocused)return false;
+    if(!expeditionVerified||!enabled||!expeditionEnabled||stage!=2||!windowFocused)return false;
     if(!expeditionKeyHeld.exchange(true))requestExpedition();
     return true;
 }
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_expeditionState(JNIEnv* env,jclass){
-    jint values[]={expeditionStatus.load(),expeditionEnabled.load()?1:0,static_cast<jint>(expeditionRequests.load()),static_cast<jint>(expeditionDispatches.load()),static_cast<jint>(expeditionOpened.load()),static_cast<jint>(expeditionRejected.load())};
+    jint values[]={expeditionVerified?expeditionStatus.load():-6,expeditionEnabled.load()?1:0,static_cast<jint>(expeditionRequests.load()),static_cast<jint>(expeditionDispatches.load()),static_cast<jint>(expeditionOpened.load()),static_cast<jint>(expeditionRejected.load())};
     jintArray result=env->NewIntArray(6);env->SetIntArrayRegion(result,0,6,values);return result;
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_qi_vovotool_NativeBridge_dailyKey(JNIEnv*,jclass,jboolean down){
     if(!down){dailyKeyHeld=false;return true;}
-    if(!enabled||!dailyEnabled||stage!=2||!windowFocused)return false;
+    if(!dailyVerified||!enabled||!dailyEnabled||stage!=2||!windowFocused)return false;
     if(!dailyKeyHeld.exchange(true))requestDaily();
     return true;
 }
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_dailyState(JNIEnv* env,jclass){
-    jint values[]={dailyStatus.load(),dailyEnabled.load()?1:0,static_cast<jint>(dailyRequests.load()),static_cast<jint>(dailyCalls.load()),static_cast<jint>(dailyConfirmed.load()),static_cast<jint>(dailyRejected.load())};
+    jint values[]={dailyVerified?dailyStatus.load():-6,dailyEnabled.load()?1:0,static_cast<jint>(dailyRequests.load()),static_cast<jint>(dailyCalls.load()),static_cast<jint>(dailyConfirmed.load()),static_cast<jint>(dailyRejected.load())};
     jintArray result=env->NewIntArray(6);env->SetIntArrayRegion(result,0,6,values);return result;
 }
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_uidState(JNIEnv* env,jclass){
@@ -393,7 +426,7 @@ extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_photoSt
 extern "C" JNIEXPORT void JNICALL Java_com_qi_vovotool_NativeBridge_requestLookRefresh(JNIEnv*,jclass,jlong token){static jlong previous=0;if(token&&token!=previous){previous=token;lookRefreshRequested=true;}}
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_lookState(JNIEnv* env,jclass){
     const P p=input;auto pack=[](float v){return std::isfinite(v)&&std::abs(v)<1000?jint(v*1000000):jint(-2147483647);};
-    jint values[]={lookStatus.load(),lookFixes.load(),lookRecalculations.load(),lookWriter.load(),pack(read<float>(p+0x14c)),pack(read<float>(p+0x150)),pack(read<float>(p+0x170)),pack(read<float>(p+0x174)),pack(read<float>(p+0x12c)),read<int>(p+0x1a4,-1),lookVerified?1:0,lookRefreshRequested?1:0};
+    jint values[]={lookStatus.load(),lookFixes.load(),lookRecalculations.load(),lookWriter.load(),pack(read<float>(p+0x18c)),pack(read<float>(p+0x190)),pack(read<float>(p+0x184)),pack(read<float>(p+0x188)),pack(read<float>(p+0x140)),read<int>(p+0x164,-1),lookVerified?1:0,lookRefreshRequested?1:0};
     jintArray result=env->NewIntArray(12);env->SetIntArrayRegion(result,0,12,values);return result;
 }
 extern "C" JNIEXPORT jintArray JNICALL Java_com_qi_vovotool_NativeBridge_renderState(JNIEnv* env,jclass){
