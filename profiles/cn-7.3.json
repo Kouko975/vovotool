@@ -648,5 +648,31 @@
       "rva": 313420656,
       "bytes": "fe57bea9f44f01a9f30300aa9ad34597"
     }
+  ],
+  "fov": [
+    {
+      "name": "fovSetter",
+      "rva": 283814812,
+      "bytes": "e00100b4080840f9a80100b46966a852"
+    },
+    {
+      "name": "fovApply",
+      "rva": 132759364,
+      "bytes": "ee0f18fced33016deb2b026de923036d"
+    }
+  ],
+  "eventCamera": [
+    {
+      "name": "eventCameraHandler",
+      "rva": 199025940,
+      "bytes": "fe0f1cf8f85f01a9f65702a9f44f03a9"
+    }
+  ],
+  "fog": [
+    {
+      "name": "fogCopy",
+      "rva": 149720440,
+      "bytes": "fe0f1ef8f44f01a9e10400b4f30301aa"
+    }
   ]
 }

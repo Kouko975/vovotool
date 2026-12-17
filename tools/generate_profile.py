@@ -86,9 +86,19 @@ def render(configs):
     lines.extend(f"    Pin {name}Pins[{len(names)}];" for name, names in groups.items())
     lines.append("};")
     for region, (config, entries, pins) in configs.items():
-        if (pins != groups or entries.keys() != functions.keys() or
-                any(config[key].keys() != schema[key].keys() for key in ["layout", "classes", "slots"])):
+        if any(config[key].keys() != schema[key].keys() for key in ["layout", "classes", "slots"]):
             raise ValueError(f"Incompatible profile schema for {region}")
+        if region == "cn":
+            if pins != groups or entries.keys() != functions.keys():
+                raise ValueError("Pin groups and profile entries disagree")
+        else:
+            # A region may omit a feature it has not been pinned for; the
+            # generated profile keeps zero entries so its hooks stay disabled.
+            if not set(entries).issubset(functions) or not set(pins).issubset(groups):
+                raise ValueError(f"Unknown entries in {region} profile")
+            for group, names in pins.items():
+                if names != groups[group]:
+                    raise ValueError(f"{region} group {group} disagrees with cn")
         lines.extend([f"inline constexpr Profile {region}={{",
                       f'    "{config["package"]}", "{config["version"]}",',
                       "    " + byte_array(bytes.fromhex(config["buildId"])) + ","])
@@ -102,11 +112,11 @@ def render(configs):
                 lines.append(f"        {value}, // {name}")
             if key != "slots":
                 lines.append("    },")
-        lines.extend(f"    {entries[name][0]:#x}, // {name}" for name in functions)
+        lines.extend(f"    {entries.get(name,(0,bytes(16)))[0]:#x}, // {name}" for name in functions)
         for group, names in groups.items():
             lines.append("    { // " + group)
             for name in names:
-                rva, data = entries[name]
+                rva, data = entries.get(name,(0,bytes(16)))
                 lines.append("        {%#x,%s}, // %s" % (rva, byte_array(data), name))
             lines.append("    },")
         lines.append("};")
