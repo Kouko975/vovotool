@@ -45,7 +45,7 @@ public final class MainActivity extends Activity {
     private Button regionUnlockButton;
     private Dialog pickupDialog;
     private Button pickupCategories,pickupList;
-    private TextView pickupState;
+    private TextView pickupState,teleportState;
     private TextView regionUnlockState;
     private RegionTabs regionTabs;
     private TextView adapterText;
@@ -127,6 +127,14 @@ public final class MainActivity extends Activity {
         Switch teamLoading=new Switch(this);teamLoading.setText("取消打开队伍配置的读条");teamLoading.setTextColor(Color.WHITE);teamLoading.setChecked(prefs.getBoolean("skip_team_loading",true));teamLoading.setOnCheckedChangeListener((v,c)->prefs.edit().putBoolean("skip_team_loading",c).apply());layout.addView(teamLoading);
         text(layout,"仅在页面就绪后跳过读条，保留游戏原本的开启限制。",14);
         teamLoadingState=text(layout,"队伍读条功能等待游戏连接",14);
+        layout=card(categories[3]);
+        Switch teleport=new Switch(this);
+        teleport.setText("取消传送动画");
+        teleport.setChecked(prefs.getBoolean("skip_teleport_animation",false));
+        teleport.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean("skip_teleport_animation",checked).apply());
+        layout.addView(teleport);
+        text(layout,"跳过部分传送动画，缩短黑屏时间。跨场景时仍需等待资源加载。",14);
+        teleportState=text(layout,"等待游戏连接",14);
         layout=card(categories[0]);
         Switch avatarFade=new Switch(this);avatarFade.setText("反角色虚化");avatarFade.setTextColor(ui.ink);avatarFade.setChecked(prefs.getBoolean("disable_character_fade",true));avatarFade.setOnCheckedChangeListener((v,c)->prefs.edit().putBoolean("disable_character_fade",c).apply());layout.addView(avatarFade);
         avatarFadeState=text(layout,"反角色虚化等待游戏连接",14);
@@ -468,6 +476,12 @@ public final class MainActivity extends Activity {
             else if(fade[1]==0)avatarFadeState.setText("角色镜头虚化保持原样");
             else avatarFadeState.setText(fade[2]>0?"反角色虚化已就绪":"等待场景角色");
         }else avatarFadeState.setText("反角色虚化等待游戏连接");
+        int[] tp=ConfigProvider.lastTeleportState;
+        if(!Settings.effective(prefs,"skip_teleport_animation",false))teleportState.setText("传送动画保持原样");
+        else if(!fresh||tp.length!=5)teleportState.setText("等待游戏连接");
+        else if(tp[0]<0)teleportState.setText("传送动画适配失败，本次已停用");
+        else if(tp[0]==0||tp[1]==0)teleportState.setText("传送动画设置等待生效");
+        else teleportState.setText("已就绪 · 跳过动画 "+tp[2]+" 次 · 缩短黑屏 "+tp[3]+" 次 · 减少等待 "+tp[4]+" 次");
         int[] team=ConfigProvider.lastTeamLoadingState;
         if(fresh&&team.length==7){
             if(team[0]<0)teamLoadingState.setText("队伍读条功能加载失败 · "+team[0]);

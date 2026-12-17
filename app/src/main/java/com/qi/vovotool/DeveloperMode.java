@@ -15,7 +15,8 @@ final class DeveloperMode {
         switch(key){
             case "unlock_regions":return 2;
             case "portable_craft":case "portable_daily":case "portable_expedition":return 1;
-            case "hide_uid":case "qr_login":case "skip_team_loading":case "no_avatar_switch_cd":case "auto_pickup":return 1;
+            case "hide_uid":case "qr_login":case "skip_team_loading":case "no_avatar_switch_cd":case "auto_pickup":
+            case "skip_teleport_animation":return 1;
             default:return 0;
         }
     }
