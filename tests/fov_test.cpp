@@ -43,6 +43,6 @@ int main(){
     fovApplyHook(nullptr,nullptr,nullptr);assert(applyCalls==4&&fovApplyOverrides==2);
     fovStatus=-1;fovApplyHook(nullptr,(void*)0x1000,nullptr);
     assert(applyCalls==5&&observedApply==25.0&&fovApplyOverrides==2);
-    profile::active=&profile::global;fovStatus=0;installFov(0x1000);assert(fovStatus==-1);
+    mock.fovApply=0;fovStatus=0;installFov(0x1000);assert(fovStatus==-1);
     puts("PASS: fov setter/state override, aim preservation, NaN guard, state restoration and unsupported profile isolation");
 }

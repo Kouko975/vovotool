@@ -25,6 +25,6 @@ int main(){
     assert(eventCameraHandlerHook(nullptr,nullptr,nullptr)&&originalCalls==2);
     burstAnimationEnabled=true;burstAnimationStatus=-1;
     assert(eventCameraHandlerHook(nullptr,nullptr,nullptr)&&originalCalls==3&&burstAnimationSkipped==1);
-    profile::active=&profile::global;burstAnimationStatus=0;installBurstAnimation(0x1000);assert(burstAnimationStatus==-1);
+    mock.eventCameraHandler=0;burstAnimationStatus=0;installBurstAnimation(0x1000);assert(burstAnimationStatus==-1);
     puts("PASS: event camera hook skips burst camera event only when enabled, preserves original return otherwise");
 }

@@ -7,7 +7,8 @@
   "slots": {
     "singletonRoot": "0x15cce5e8",
     "menuTapDownTypeSlot": "0x15ceecb8",
-    "menuTapClickTypeSlot": "0x15ceecc8"
+    "menuTapClickTypeSlot": "0x15ceecc8",
+    "fogSettingsSlot": "0x16268e48"
   },
   "layout": {
     "rootManager": "0x9110",
@@ -125,7 +126,9 @@
     "buttonClick": "0xd8",
     "transmitEventId": "0x1c",
     "transmitMode": "0x70",
-    "transmitCloseDelay": "0xa0"
+    "transmitCloseDelay": "0xa0",
+    "fogRenderFlag": "0xd80",
+    "fogMode": "0xd84"
   },
   "classes": {
     "manager": "IPMOMCBHCEE",

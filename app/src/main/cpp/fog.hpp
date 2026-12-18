@@ -10,19 +10,17 @@ std::atomic<int> fogStatus{0};
 std::atomic<unsigned long> fogCalls{0},fogCleared{0};
 void(*originalFogUpdate)(void*,void*)=nullptr;
 void(*fogUploadSettings)(void*)=nullptr;
-uintptr_t fogSettingsSlot=0x16268e48;
-constexpr uintptr_t fogRenderFlagOffset=0xd80,fogModeOffset=0xd84;
 void fogUpdateHook(void* self,void* method){
     fogCalls++;
     const P address=base.load();
     if(fogStatus==1&&fogDisabled&&self&&address){
-        const P settings=read<P>(address+fogSettingsSlot);
+        const P settings=read<P>(address+profile::active->fogSettingsSlot);
         if(settings){
-            const uint8_t flag=read<uint8_t>(settings+fogRenderFlagOffset);
-            write<uint8_t>(settings+fogRenderFlagOffset,0);
-            write<uint32_t>(settings+fogModeOffset,0);
+            const uint8_t flag=read<uint8_t>(settings+offsets().fogRenderFlag);
+            write<uint8_t>(settings+offsets().fogRenderFlag,0);
+            write<uint32_t>(settings+offsets().fogMode,0);
             if(fogUploadSettings)fogUploadSettings((void*)settings);
-            write<uint8_t>(settings+fogRenderFlagOffset,flag);
+            write<uint8_t>(settings+offsets().fogRenderFlag,flag);
             fogCleared++;
             return;
         }
